@@ -490,6 +490,54 @@ Preuves demandées, à consigner dans le journal avec les chiffres :
 L'émulateur ne prouve rien sur la **vitesse** (ni whisper ni l'encodeur matériel) : les temps
 se mesurent sur le téléphone de Pierre, au jalon 10.
 
+### 11.3 Le banc : la chaîne mobile contre le desktop, sur le poste
+
+Ajouté le 2026-11-11 à la demande de Pierre. Le desktop est la version de référence, et
+**toute la chaîne mobile peut tourner sur le poste**, sans téléphone ni émulateur :
+
+- whisper : un jumeau de `jni.c` en C (`bench/phone_whisper.c`), compilé contre les **mêmes
+  sources vendorisées** (`speech/src/main/cpp/whisper.cpp`), mêmes paramètres, même modèle
+  `ggml-small-q5_1.bin`, même détection de voix, mêmes morceaux. Un tel jumeau a déjà servi
+  (fiche `project_readers_speech`, bancs des 2026-09-13 et 2026-09-18) mais n'a pas été
+  commité : le réécrire ici et le commiter.
+- le reste : le paquet `cut/` est du Kotlin pur ; un petit `main` JVM (`bench/Chain.kt`, tâche
+  Gradle `:app:benchChain`) lit le son et les segments et écrit jetons et coupes en JSON.
+
+`bench/run.py` fait, pour chaque enregistrement d'essai :
+
+1. la chaîne **desktop** : `transcribe` (faster-whisper, temps par mot) → `tokens_from_words`
+   → `compute_cuts(estimated=False)` ;
+2. la chaîne **mobile** : jumeau whisper → segments → `Chain.kt` ;
+3. l'alignement des deux textes mot à mot (`difflib.SequenceMatcher` sur les mots
+   normalisés : les deux whisper n'écrivent pas exactement la même chose) ;
+4. le rapport `bench/RAPPORT.md` : taux de mots appariés ; écart des débuts et fins de mots
+   (médiane, 90ᵉ centile), **séparément pour les mots en bord de phrase et en milieu de
+   phrase** ; puis, pour un jeu fixe de sélections tirées au hasard avec une graine (30 plages
+   d'une phrase, 30 de quelques mots en milieu de phrase), l'écart des bornes `d` et `f` des
+   coupes entre les deux chaînes, et la part des coupes à moins de 50 ms, 150 ms, plus.
+
+Enregistrements d'essai : lectures LibriVox du domaine public (français et anglais, une
+voix posée et une voix rapide, 5 à 10 min chacune), **jamais un fichier personnel** ; les
+adresses dans `bench/SOURCES.md`, les sons hors du dépôt.
+
+Ce que le banc permet de **régler**, avec un chiffre avant et après à chaque fois :
+
+- le choix du jalon 7 (répartition ou temps par jeton) : c'est ce banc qui tranche ;
+- `ESTIMATED_PLAY` (0,25 s) : jusqu'où chercher le point calme autour d'une borne estimée ;
+- la répartition des mots (`_strength`, les poids de `_spread`) ;
+- la taille des morceaux (300 s) et l'effet des jointures de morceaux sur le texte ;
+- la marge de la détection de voix.
+
+Ses limites, à écrire dans le rapport : le desktop est une **référence, pas la vérité** (ses
+temps par mot ont eux-mêmes quelques dizaines de millisecondes d'erreur) ; les deux modèles
+diffèrent, donc une part des écarts vient du texte et non des temps ; l'encodage de l'export
+ne se compare pas image par image (seulement durées, bornes et niveau du son aux jointures) ;
+et la vitesse ne se mesure que sur le téléphone.
+
+Toute constante changée dans `cut/` par rapport au desktop est notée dans `docs/NOTES.md`
+avec la mesure qui la justifie, et les tests de parité du §11.1 gardent les valeurs du
+desktop comme cas à part (`estimated=False`).
+
 ## 12. Les jalons
 
 Chaque jalon se termine par : tests verts, `./gradlew assemblePriveDebug assemblePubliqueDebug`
@@ -534,9 +582,9 @@ changent pas) qui met `params.token_timestamps = true`, et trois lectures
 espace ouvre un mot ; écarter les jetons spéciaux). **À VÉRIFIER** : avec la détection de
 voix (VAD), les temps des jetons sont-ils remis sur le temps du fichier comme ceux des
 segments ? Sinon, mesurer sans VAD.
-Mesure : la voix synthétique du §11.1, dont `espeak-ng` donne les vrais temps de mots
-(`--pho` ou un mot par appel) ; erreur médiane et 90ᵉ centile des débuts de mots, méthode
-« répartition » contre méthode « jetons ».
+Mesure : **le banc du §11.3** (à construire au début de ce jalon), méthode « répartition »
+contre méthode « jetons », toutes deux comparées au desktop ; écart médian et 90ᵉ centile
+des bornes de mots et des bornes de coupes en milieu de phrase.
 *Décision* : adopter les jetons (`estimated = false`, `repair_word_timings` porté) si leur
 erreur médiane est inférieure d'au moins un tiers **et** que le temps de transcription ne
 monte pas de plus de 15 % ; sinon garder la répartition. Écrire les chiffres dans le journal
@@ -593,3 +641,4 @@ service avec vidéos) attend son retour et se fait d'après les fiches `referenc
 | Date | Jalon | État, mesures, décisions |
 |---|---|---|
 | 2026-11-11 | plan | Dossier et dépôt créés ; rien n'est codé. |
+| 2026-11-11 | plan | Ajout du banc mobile contre desktop (§11.3) ; il remplace la mesure sur voix synthétique au jalon 7. |
