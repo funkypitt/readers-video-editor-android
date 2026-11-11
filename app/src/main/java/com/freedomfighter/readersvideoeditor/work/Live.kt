@@ -27,6 +27,8 @@ object Live {
     var errorProjectId by mutableStateOf("")
     /** Projects waiting their turn. */
     val waiting = mutableStateListOf<String>()
+    /** The edit just produced, shown on its project until the person closes it. */
+    var exported by mutableStateOf<Pair<String, com.freedomfighter.readersvideoeditor.export.Exported>?>(null)
 
     fun running(id: String) = id == projectId && phase.isNotEmpty()
     fun busy(id: String) = running(id) || id in waiting

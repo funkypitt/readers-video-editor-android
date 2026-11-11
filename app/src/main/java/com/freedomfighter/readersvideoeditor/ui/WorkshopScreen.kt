@@ -76,6 +76,7 @@ fun WorkshopScreen(activity: MainActivity, p: Project) {
 private fun Workshop(activity: MainActivity, p: Project, ws: Workshop) {
     val list = rememberLazyListState()
     var menu by remember { mutableStateOf("") }
+    var sheet by remember { mutableStateOf(false) }
 
     // The sound stays open while the page is: the edit's length is worked out on it after each change.
     val sound = remember(p.id) { runCatching { PcmFileSound(activity.app.projects.file(p.id, Prepare.SOUND)) }.getOrNull() }
@@ -131,7 +132,7 @@ private fun Workshop(activity: MainActivity, p: Project, ws: Workshop) {
                     Column(Modifier.width(side).fillMaxHeight().verticalScroll(rememberScrollState())) {
                         if (p.hasVideo) Picture(playback, p.width, p.height, maxHeight = tall * 0.45f)
                         PlayerControls(playback, !ws.cuts.isNullOrEmpty(), playEdit)
-                        Toolbar(ws, onProduce = { })
+                        if (!ExportPanel(p)) Toolbar(ws, onProduce = { sheet = true })
                     }
                     PageView(ws, list, playing = heard, modifier = Modifier.weight(1f).fillMaxHeight(), onWord = onWord, onTime = onTime)
                 }
@@ -141,11 +142,15 @@ private fun Workshop(activity: MainActivity, p: Project, ws: Workshop) {
                     PlayerControls(playback, !ws.cuts.isNullOrEmpty(), playEdit)
                     Rule()
                     PageView(ws, list, playing = heard, modifier = Modifier.weight(1f), onWord = onWord, onTime = onTime)
-                    Toolbar(ws, onProduce = { })
+                    if (!ExportPanel(p)) Toolbar(ws, onProduce = { sheet = true })
                 }
             }
         }
     }
+    if (sheet) ProduceSheet(p, ws, onDismiss = { sheet = false }, onProduce = { opts ->
+        playback.stopEdit(); playback.exo.pause()
+        activity.startExport(p.id, opts)
+    })
     when (menu) {
         "more" -> TextMenu(p.name, listOf(
             MenuItem(stringResource(R.string.delete_project)) { menu = "delete" },

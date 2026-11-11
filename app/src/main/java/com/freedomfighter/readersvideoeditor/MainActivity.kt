@@ -186,6 +186,14 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Produces a project's edit; the notification follows it once the app is left. */
+    fun startExport(id: String, opts: com.freedomfighter.readersvideoeditor.export.ExportOptions) {
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+            runCatching { notifications.launch(android.Manifest.permission.POST_NOTIFICATIONS) }
+        if (Live.errorProjectId == id) { Live.error = ""; Live.errorProjectId = "" }
+        WorkService.export(this, id, opts)
+    }
+
     fun deleteProject(id: String) {
         if (Live.busy(id)) WorkService.cancel(this)
         app.projects.delete(id)

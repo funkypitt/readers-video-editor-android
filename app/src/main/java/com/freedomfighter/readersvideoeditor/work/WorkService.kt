@@ -18,6 +18,17 @@ import com.freedomfighter.readers.speech.whisper.WhisperLib
 import com.freedomfighter.readersvideoeditor.App
 import com.freedomfighter.readersvideoeditor.MainActivity
 import com.freedomfighter.readersvideoeditor.R
+import android.net.Uri
+import android.os.SystemClock
+import androidx.media3.transformer.ExportException
+import com.freedomfighter.readersvideoeditor.cut.PcmFileSound
+import com.freedomfighter.readersvideoeditor.export.EditLog
+import com.freedomfighter.readersvideoeditor.export.ExportOptions
+import com.freedomfighter.readersvideoeditor.export.Exported
+import com.freedomfighter.readersvideoeditor.export.Exporter
+import com.freedomfighter.readersvideoeditor.ui.Mode
+import com.freedomfighter.readersvideoeditor.ui.Workshop
+import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -40,8 +51,8 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 class WorkService : Service() {
 
-    private enum class Kind { MODEL, PREPARE }
-    private data class Job(val projectId: String, val kind: Kind, val model: String = "")
+    private enum class Kind { MODEL, PREPARE, EXPORT }
+    private data class Job(val projectId: String, val kind: Kind, val model: String = "", val options: ExportOptions? = null)
 
     private val queue = ConcurrentLinkedQueue<Job>()
     private val cancelled = AtomicBoolean(false)
@@ -55,7 +66,7 @@ class WorkService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         lastStartId = startId
-        if (!goForeground(intent?.action == ACTION_PREPARE)) return START_NOT_STICKY
+        if (!goForeground(intent?.action == ACTION_PREPARE || intent?.action == ACTION_EXPORT)) return START_NOT_STICKY
         when (intent?.action) {
             ACTION_CANCEL -> {
                 cancelled.set(true); queue.clear(); Live.waiting.clear()
@@ -70,6 +81,19 @@ class WorkService : Service() {
                     if (p != null && !Models.isDownloaded(this, Models.byKey(p.model)) && intent.getBooleanExtra(EXTRA_FETCH_MODEL, false))
                         queue += Job(id, Kind.MODEL, p.model)
                     queue += Job(id, Kind.PREPARE)
+                    Live.waiting += id
+                }
+            }
+            ACTION_EXPORT -> {
+                val id = intent.getStringExtra(EXTRA_ID) ?: return START_NOT_STICKY
+                if (queue.none { it.projectId == id } && !Live.running(id)) {
+                    val opts = ExportOptions(
+                        fade = intent.getDoubleExtra(EXTRA_FADE, 0.5),
+                        imageFade = intent.getBooleanExtra(EXTRA_IMAGE_FADE, true),
+                        square = intent.getBooleanExtra(EXTRA_SQUARE, false),
+                        soundOnly = intent.getBooleanExtra(EXTRA_SOUND_ONLY, false),
+                    )
+                    queue += Job(id, Kind.EXPORT, options = opts)
                     Live.waiting += id
                 }
             }
@@ -88,14 +112,16 @@ class WorkService : Service() {
                 val job = queue.poll() ?: break
                 cancelled.set(false)
                 Live.projectId = job.projectId
-                if (job.kind == Kind.PREPARE) Live.waiting.remove(job.projectId)
+                if (job.kind != Kind.MODEL) Live.waiting.remove(job.projectId)
+                if (job.kind == Kind.EXPORT && Live.exported?.first == job.projectId) Live.exported = null
                 if (Live.errorProjectId == job.projectId) { Live.errorProjectId = ""; Live.error = "" }
                 // The kind of foreground work follows the job: a download is data sync, the rest media processing.
-                if (!goForeground(job.kind == Kind.PREPARE)) break
+                if (!goForeground(job.kind != Kind.MODEL)) break
                 try {
                     when (job.kind) {
                         Kind.MODEL -> fetchModel(job)
                         Kind.PREPARE -> prepare(job)
+                        Kind.EXPORT -> export(job)
                     }
                 } catch (e: Exception) {
                     android.util.Log.w(TAG, "work failed", e)
@@ -136,6 +162,37 @@ class WorkService : Service() {
         }
     }
 
+    /** The edit, produced, put where the person finds it, with its log beside it. */
+    private suspend fun export(job: Job) {
+        val opts = job.options ?: return
+        val p = app.projects.get(job.projectId) ?: return
+        Live.phase = Live.EXPORT; Live.percent = 0
+        val pcm = app.projects.file(p.id, Prepare.SOUND)
+        val duration = pcm.length() / 2 / 16_000.0
+        val ws = withContext(Dispatchers.IO) {
+            Workshop.open(app.projects.file(p.id, Prepare.TOKENS), app.projects.file(p.id, "selection.json"), duration)
+        } ?: return
+        ws.fade = opts.fade
+        val cuts = withContext(Dispatchers.Default) { PcmFileSound(pcm).use { ws.computeCuts(it) } }
+        if (cuts.isEmpty()) return
+        val video = p.hasVideo && !opts.soundOnly
+        val composition = Exporter.composition(Uri.parse(p.sourceUri), cuts, opts, p.hasVideo, p.width, p.height)
+        val out = File(cacheDir, "export/${p.id}.partial.${if (video) "mp4" else "m4a"}")
+        val started = SystemClock.elapsedRealtime()
+        val ok = try {
+            Exporter.run(this, composition, out, video, Exporter.outputShortSide(p.width, p.height), { Live.percent = it.coerceIn(0, 99) }, { cancelled.get() })
+        } catch (e: ExportException) {
+            out.delete(); throw IllegalStateException(getString(R.string.error_export, e.errorCodeName), e)
+        }
+        if (!ok) return
+        android.util.Log.d(TAG, "export: done in ${SystemClock.elapsedRealtime() - started} ms, ${out.length()} bytes")
+        Live.percent = 100
+        val (uri, name) = withContext(Dispatchers.IO) { Exporter.publish(this@WorkService, out, p.name, !video) }
+        val log = EditLog.text(this, p.name, name, duration, ws.tokens, cuts, ws.mode == Mode.CUT, opts, video)
+        val logUri = withContext(Dispatchers.IO) { Exporter.publishLog(this@WorkService, name, log).also { out.delete() } }
+        Live.exported = p.id to Exported(uri, name, if (video) "video/mp4" else "audio/mp4", logUri)
+    }
+
     private fun online(): Boolean {
         val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
         val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
@@ -149,7 +206,8 @@ class WorkService : Service() {
         Refused.Reason.NO_SPACE -> getString(R.string.error_no_space, com.freedomfighter.readersvideoeditor.ui.sizeText(this, (e as Refused).bytes))
         Refused.Reason.SOURCE_GONE -> getString(R.string.error_source)
         Refused.Reason.NO_SPEECH -> getString(R.string.error_no_speech)
-        null -> getString(R.string.error_failed, e.message ?: e.javaClass.simpleName).take(400)
+        null -> (if (e is IllegalStateException && e.cause is ExportException) e.message.orEmpty()
+                 else getString(R.string.error_failed, e.message ?: e.javaClass.simpleName)).take(400)
     }
 
     // ---- the service around the work ----
@@ -233,6 +291,11 @@ class WorkService : Service() {
         private const val TAG = "ReadersVideoEditor"
         const val ACTION_PREPARE = "com.freedomfighter.readersvideoeditor.PREPARE"
         const val ACTION_CANCEL = "com.freedomfighter.readersvideoeditor.CANCEL"
+        const val ACTION_EXPORT = "com.freedomfighter.readersvideoeditor.EXPORT"
+        const val EXTRA_FADE = "fade"
+        const val EXTRA_IMAGE_FADE = "image_fade"
+        const val EXTRA_SQUARE = "square"
+        const val EXTRA_SOUND_ONLY = "sound_only"
         const val EXTRA_ID = "id"
         const val EXTRA_FETCH_MODEL = "fetch_model"
         private const val CHANNEL_ID = "work"
@@ -241,6 +304,13 @@ class WorkService : Service() {
         /** Starts (or queues) a project's preparation; [fetchModel]: the person agreed to download the model first. */
         fun prepare(ctx: Context, id: String, fetchModel: Boolean) = ContextCompat.startForegroundService(
             ctx, Intent(ctx, WorkService::class.java).setAction(ACTION_PREPARE).putExtra(EXTRA_ID, id).putExtra(EXTRA_FETCH_MODEL, fetchModel)
+        )
+
+        /** Produces a project's edit with [opts]. */
+        fun export(ctx: Context, id: String, opts: ExportOptions) = ContextCompat.startForegroundService(
+            ctx, Intent(ctx, WorkService::class.java).setAction(ACTION_EXPORT).putExtra(EXTRA_ID, id)
+                .putExtra(EXTRA_FADE, opts.fade).putExtra(EXTRA_IMAGE_FADE, opts.imageFade)
+                .putExtra(EXTRA_SQUARE, opts.square).putExtra(EXTRA_SOUND_ONLY, opts.soundOnly)
         )
 
         fun cancel(ctx: Context) {
