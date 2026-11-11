@@ -26,6 +26,8 @@ import com.freedomfighter.readersvideoeditor.export.EditLog
 import com.freedomfighter.readersvideoeditor.export.ExportOptions
 import com.freedomfighter.readersvideoeditor.export.Exported
 import com.freedomfighter.readersvideoeditor.export.Exporter
+import com.freedomfighter.readersvideoeditor.net.Fetcher
+import com.freedomfighter.readersvideoeditor.net.RemoteUi
 import com.freedomfighter.readersvideoeditor.ui.Mode
 import com.freedomfighter.readersvideoeditor.ui.Workshop
 import java.io.File
@@ -51,8 +53,8 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 class WorkService : Service() {
 
-    private enum class Kind { MODEL, PREPARE, EXPORT }
-    private data class Job(val projectId: String, val kind: Kind, val model: String = "", val options: ExportOptions? = null)
+    private enum class Kind { MODEL, PREPARE, EXPORT, FETCH }
+    private data class Job(val projectId: String, val kind: Kind, val model: String = "", val options: ExportOptions? = null, val url: String = "")
 
     private val queue = ConcurrentLinkedQueue<Job>()
     private val cancelled = AtomicBoolean(false)
@@ -70,7 +72,7 @@ class WorkService : Service() {
         when (intent?.action) {
             ACTION_CANCEL -> {
                 cancelled.set(true); queue.clear(); Live.waiting.clear()
-                WhisperLib.cancel()
+                WhisperLib.cancel(); Fetcher.cancel(Live.projectId)
                 if (!running) finish()
                 return START_NOT_STICKY
             }
@@ -82,6 +84,16 @@ class WorkService : Service() {
                         queue += Job(id, Kind.MODEL, p.model)
                     queue += Job(id, Kind.PREPARE)
                     Live.waiting += id
+                }
+            }
+            ACTION_FETCH -> {
+                val url = intent.getStringExtra(EXTRA_URL) ?: return START_NOT_STICKY
+                if (Fetcher.AVAILABLE && queue.none { it.url == url }) {
+                    // The project's folder is made now, so that the work has a name to go by.
+                    val id = app.projects.reserve()
+                    queue += Job(id, Kind.FETCH, url = url)
+                    Live.waiting += id
+                    Live.fetchError = ""
                 }
             }
             ACTION_EXPORT -> {
@@ -116,16 +128,21 @@ class WorkService : Service() {
                 if (job.kind == Kind.EXPORT && Live.exported?.first == job.projectId) Live.exported = null
                 if (Live.errorProjectId == job.projectId) { Live.errorProjectId = ""; Live.error = "" }
                 // The kind of foreground work follows the job: a download is data sync, the rest media processing.
-                if (!goForeground(job.kind != Kind.MODEL)) break
+                if (!goForeground(job.kind == Kind.PREPARE || job.kind == Kind.EXPORT)) break
                 try {
                     when (job.kind) {
                         Kind.MODEL -> fetchModel(job)
                         Kind.PREPARE -> prepare(job)
                         Kind.EXPORT -> export(job)
+                        Kind.FETCH -> fetch(job)
                     }
                 } catch (e: Exception) {
                     android.util.Log.w(TAG, "work failed", e)
-                    if (!cancelled.get()) {
+                    if (job.kind == Kind.FETCH) {
+                        // Nothing to keep of a fetch that failed: no project is left behind.
+                        app.projects.dir(job.projectId).deleteRecursively()
+                        if (!cancelled.get()) Live.fetchError = RemoteUi.fetchError(this@WorkService, e.message ?: e.javaClass.simpleName).take(400)
+                    } else if (!cancelled.get()) {
                         val why = describe(e)
                         Live.error = why; Live.errorProjectId = job.projectId
                         app.projects.update(job.projectId) { it.copy(error = why) }
@@ -160,6 +177,19 @@ class WorkService : Service() {
                 { phase, percent -> Live.phase = phase; Live.percent = percent },
                 { cancelled.get() }).run()
         }
+    }
+
+    /** A video from an address, into a new project's folder; the project then waits on its page. */
+    private suspend fun fetch(job: Job) {
+        Live.phase = Live.FETCH; Live.percent = 0
+        if (!online()) throw IllegalStateException(getString(R.string.error_no_connection))
+        val dir = app.projects.dir(job.projectId)
+        val got = withContext(Dispatchers.IO) {
+            Fetcher.fetch(this@WorkService, job.url, dir, job.projectId, { Live.percent = it.coerceIn(0, 99) }, { cancelled.get() })
+        }
+        if (got == null || cancelled.get()) { dir.deleteRecursively(); return }
+        withContext(Dispatchers.IO) { app.projects.fromFetched(job.projectId, got.file, got.title) }
+        Live.fetched = job.projectId
     }
 
     /** The edit, produced, put where the person finds it, with its log beside it. */
@@ -292,6 +322,8 @@ class WorkService : Service() {
         const val ACTION_PREPARE = "com.freedomfighter.readersvideoeditor.PREPARE"
         const val ACTION_CANCEL = "com.freedomfighter.readersvideoeditor.CANCEL"
         const val ACTION_EXPORT = "com.freedomfighter.readersvideoeditor.EXPORT"
+        const val ACTION_FETCH = "com.freedomfighter.readersvideoeditor.FETCH"
+        const val EXTRA_URL = "url"
         const val EXTRA_FADE = "fade"
         const val EXTRA_IMAGE_FADE = "image_fade"
         const val EXTRA_SQUARE = "square"
@@ -311,6 +343,11 @@ class WorkService : Service() {
             ctx, Intent(ctx, WorkService::class.java).setAction(ACTION_EXPORT).putExtra(EXTRA_ID, id)
                 .putExtra(EXTRA_FADE, opts.fade).putExtra(EXTRA_IMAGE_FADE, opts.imageFade)
                 .putExtra(EXTRA_SQUARE, opts.square).putExtra(EXTRA_SOUND_ONLY, opts.soundOnly)
+        )
+
+        /** Fetches the video at [url] (private build) into a new project. */
+        fun fetch(ctx: Context, url: String) = ContextCompat.startForegroundService(
+            ctx, Intent(ctx, WorkService::class.java).setAction(ACTION_FETCH).putExtra(EXTRA_URL, url)
         )
 
         fun cancel(ctx: Context) {

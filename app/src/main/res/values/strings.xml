@@ -151,4 +151,5 @@
     <string name="log_pic_straight">straight in and out</string>
     <string name="log_text">text</string>
     <string name="log_s">s</string>
+    <string name="error_no_connection">No connection.</string>
 </resources>

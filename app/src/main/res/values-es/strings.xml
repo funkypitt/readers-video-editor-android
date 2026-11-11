@@ -150,4 +150,5 @@
     <string name="log_pic_straight">entrada y salida secas</string>
     <string name="log_text">texto</string>
     <string name="log_s">s</string>
+    <string name="error_no_connection">Sin conexión.</string>
 </resources>

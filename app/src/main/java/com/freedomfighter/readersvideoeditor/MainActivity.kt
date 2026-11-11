@@ -44,6 +44,7 @@ import com.freedomfighter.readersvideoeditor.ui.T
 import com.freedomfighter.readersvideoeditor.ui.TextRow
 import com.freedomfighter.readersvideoeditor.ui.rowPadH
 import com.freedomfighter.readersvideoeditor.ui.sizeText
+import com.freedomfighter.readersvideoeditor.net.Fetcher
 import com.freedomfighter.readersvideoeditor.work.Live
 import com.freedomfighter.readersvideoeditor.work.WorkService
 import kotlinx.coroutines.Dispatchers
@@ -92,6 +93,11 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 BackHandler(enabled = nav.stack.size > 1) { nav.back() }
+                // A video fetched from an address opens on its page as soon as it is here.
+                LaunchedEffect(Live.fetched) {
+                    val id = Live.fetched
+                    if (id.isNotBlank()) { Live.fetched = ""; nav.home(); openProject(id) }
+                }
                 Screens()
                 busy?.let { BusyOverlay(it) }
                 Notice(notice) { notice = "" }
@@ -133,8 +139,12 @@ class MainActivity : ComponentActivity() {
         handle(intent)
     }
 
-    /** A file handed over by another app: shared, or « open with ». */
+    /** A file handed over by another app: shared, or « open with »; in the private build, an address. */
     private fun handle(intent: Intent?) {
+        if (intent?.action == Intent.ACTION_SEND && intent.type == "text/plain") {
+            intent.getStringExtra(Intent.EXTRA_TEXT)?.let { Fetcher.addressIn(it) }?.let { startFetch(it) }
+            return
+        }
         val uri: Uri? = when (intent?.action) {
             Intent.ACTION_SEND -> if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
                                   else @Suppress("DEPRECATION") intent.getParcelableExtra(Intent.EXTRA_STREAM)
@@ -192,6 +202,14 @@ class MainActivity : ComponentActivity() {
             runCatching { notifications.launch(android.Manifest.permission.POST_NOTIFICATIONS) }
         if (Live.errorProjectId == id) { Live.error = ""; Live.errorProjectId = "" }
         WorkService.export(this, id, opts)
+    }
+
+    /** The private build: fetches the video at [url] into a new project, which opens once it is here. */
+    fun startFetch(url: String) {
+        if (!Fetcher.AVAILABLE) return
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+            runCatching { notifications.launch(android.Manifest.permission.POST_NOTIFICATIONS) }
+        WorkService.fetch(this, url)
     }
 
     fun deleteProject(id: String) {

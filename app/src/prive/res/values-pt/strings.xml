@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by tools/strings.py (PRIVE): the private build only. -->
+<resources>
+    <string name="address_hint">endereço do YouTube ou X</string>
+    <string name="fetch">buscar</string>
+    <string name="error_fetch">Não foi possível transferir o vídeo: %1$s</string>
+    <string name="ytdlp_row">transferidor de vídeos: %1$s</string>
+    <string name="ytdlp_update">atualizá-lo</string>
+    <string name="ytdlp_updating">a atualizar…</string>
+</resources>

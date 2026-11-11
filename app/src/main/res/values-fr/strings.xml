@@ -150,4 +150,5 @@
     <string name="log_pic_straight">entrée et sortie franches</string>
     <string name="log_text">texte</string>
     <string name="log_s">s</string>
+    <string name="error_no_connection">Pas de connexion.</string>
 </resources>

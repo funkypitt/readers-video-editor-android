@@ -1201,6 +1201,41 @@ T = {
         "pt": 's',
         "ru": 'с',
     },
+    "error_no_connection": {
+        "en": 'No connection.',
+        "fr": 'Pas de connexion.',
+        "de": 'Keine Verbindung.',
+        "es": 'Sin conexión.',
+        "pt": 'Sem ligação.',
+        "ru": 'Нет соединения.',
+    },
+}
+
+# The private build's own words (fetching from YouTube or X): written to src/prive/res, so the
+# public APK does not carry even the names of those sites.
+PRIVE = {
+    "address_hint": {
+        "en": 'YouTube or X address', "fr": 'adresse YouTube ou X', "de": 'YouTube- oder X-Adresse',
+        "es": 'dirección de YouTube o X', "pt": 'endereço do YouTube ou X', "ru": 'адрес YouTube или X',
+    },
+    "fetch": {"en": 'fetch', "fr": 'chercher', "de": 'holen', "es": 'traer', "pt": 'buscar', "ru": 'загрузить'},
+    "error_fetch": {
+        "en": 'The video could not be fetched: %1$s', "fr": "La vidéo n'a pas pu être téléchargée : %1$s",
+        "de": 'Das Video konnte nicht geladen werden: %1$s', "es": 'No se pudo descargar el vídeo: %1$s',
+        "pt": 'Não foi possível transferir o vídeo: %1$s', "ru": 'Не удалось загрузить видео: %1$s',
+    },
+    "ytdlp_row": {
+        "en": 'video fetcher: %1$s', "fr": 'téléchargeur de vidéos : %1$s', "de": 'Video-Lader: %1$s',
+        "es": 'descargador de vídeos: %1$s', "pt": 'transferidor de vídeos: %1$s', "ru": 'загрузчик видео: %1$s',
+    },
+    "ytdlp_update": {
+        "en": 'bring it up to date', "fr": 'le mettre à jour', "de": 'aktualisieren', "es": 'actualizarlo',
+        "pt": 'atualizá-lo', "ru": 'обновить',
+    },
+    "ytdlp_updating": {
+        "en": 'updating…', "fr": 'mise à jour…', "de": 'wird aktualisiert …', "es": 'actualizando…',
+        "pt": 'a atualizar…', "ru": 'обновление…',
+    },
 }
 
 
@@ -1227,7 +1262,13 @@ def main():
             lines.append(f'    <string name="{key}">{esc(values[lang])}</string>')
         lines += ["</resources>", ""]
         (d / "strings.xml").write_text("\n".join(lines), encoding="utf-8")
-    print(f"{len(T)} texts in {len(LANGS)} languages")
+        d = res.parent.parent / "prive/res" / ("values" if lang == "en" else "values-" + lang)
+        d.mkdir(parents=True, exist_ok=True)
+        lines = ['<?xml version="1.0" encoding="utf-8"?>', "<!-- Written by tools/strings.py (PRIVE): the private build only. -->", "<resources>"]
+        lines += [f'    <string name="{key}">{esc(values[lang])}</string>' for key, values in PRIVE.items()]
+        lines += ["</resources>", ""]
+        (d / "strings.xml").write_text("\n".join(lines), encoding="utf-8")
+    print(f"{len(T)} texts, and {len(PRIVE)} of the private build, in {len(LANGS)} languages")
 
 
 if __name__ == "__main__":

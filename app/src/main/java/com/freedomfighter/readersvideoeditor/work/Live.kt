@@ -27,6 +27,10 @@ object Live {
     var errorProjectId by mutableStateOf("")
     /** Projects waiting their turn. */
     val waiting = mutableStateListOf<String>()
+    /** A video just fetched from an address: its project, for the screen to open. */
+    var fetched by mutableStateOf("")
+    /** Why the last fetch failed, shown on the home screen; "" when it did not. */
+    var fetchError by mutableStateOf("")
     /** The edit just produced, shown on its project until the person closes it. */
     var exported by mutableStateOf<Pair<String, com.freedomfighter.readersvideoeditor.export.Exported>?>(null)
 

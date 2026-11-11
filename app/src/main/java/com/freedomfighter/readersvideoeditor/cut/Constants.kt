@@ -16,8 +16,15 @@ object C {
     const val IMAGE_FADE_MIN = 1.0
     /** The shortest fade, even with "fade = 0". */
     const val ANTI_CLICK = 0.01
-    /** Words placed from phrases, not heard one by one: the quiet point is looked for on both sides. */
-    const val ESTIMATED_PLAY = 0.25
+    /**
+     * Words placed from phrases, not heard one by one: the quiet point is looked for this far on
+     * both sides. 0.15 s on the phone where the desktop has 0.25 s: measured on the bench
+     * (bench/RAPPORT.md, docs/NOTES.md), 0.15 s puts the cuts closer to the desktop's on every
+     * recording, median and 90th percentile both.
+     */
+    const val ESTIMATED_PLAY = 0.15
+    /** The desktop's value, for the parity tests. */
+    const val DESKTOP_ESTIMATED_PLAY = 0.25
     /** Below this, a dip is part of the speech. */
     const val PAUSE_SPEECH = 0.15
     /** From this on, a pause of the voice serves as a landmark for the ends of sentences. */

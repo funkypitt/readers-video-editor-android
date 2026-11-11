@@ -18,6 +18,10 @@ import androidx.compose.ui.unit.dp
 import com.freedomfighter.readersvideoeditor.MainActivity
 import com.freedomfighter.readersvideoeditor.R
 import com.freedomfighter.readersvideoeditor.data.Project
+import com.freedomfighter.readersvideoeditor.net.RemoteUi
+import com.freedomfighter.readersvideoeditor.work.Live
+import com.freedomfighter.readersvideoeditor.work.WorkService
+import androidx.compose.ui.text.style.TextAlign
 
 /** The first screen: open a file, pick up a project where it was left. */
 @Composable
@@ -45,6 +49,22 @@ fun HomeScreen(activity: MainActivity) {
                         stringResource(R.string.open_file), secondary = stringResource(R.string.open_file_hint),
                         onClick = { activity.pickFile() },
                     )
+                }
+                // The private build only: a video from an address. Nothing at all in the public one.
+                item(key = "address") { RemoteUi.AddressRow(onFetch = { activity.startFetch(it) }) }
+                if (Live.phase == Live.FETCH || (Live.waiting.isNotEmpty() && projects.none { it.id in Live.waiting })) {
+                    item(key = "fetching") {
+                        val ctx = LocalContext.current
+                        T(WorkService.phaseLabel(ctx, Live.phase.ifEmpty { "" }, Live.percent), Modifier.padding(horizontal = rowPadH, vertical = 8.dp),
+                            size = LocalTypo.current.title, align = TextAlign.Start, maxLines = 2)
+                        TextRow(stringResource(R.string.stop), size = LocalTypo.current.title, onClick = { WorkService.cancel(ctx) })
+                    }
+                }
+                if (Live.fetchError.isNotBlank()) {
+                    item(key = "fetch-error") {
+                        Small(Live.fetchError, Modifier.padding(horizontal = rowPadH, vertical = 8.dp).noRippleClickable { Live.fetchError = "" },
+                            color = LocalColors.current.fg, maxLines = 6)
+                    }
                 }
                 if (projects.isNotEmpty()) {
                     item { Small(stringResource(R.string.resume_header), Modifier.padding(horizontal = rowPadH).padding(top = 22.dp, bottom = 4.dp)) }

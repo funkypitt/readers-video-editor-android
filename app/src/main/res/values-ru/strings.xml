@@ -150,4 +150,5 @@
     <string name="log_pic_straight">прямой вход и выход</string>
     <string name="log_text">текст</string>
     <string name="log_s">с</string>
+    <string name="error_no_connection">Нет соединения.</string>
 </resources>

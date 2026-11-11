@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by tools/strings.py (PRIVE): the private build only. -->
+<resources>
+    <string name="address_hint">adresse YouTube ou X</string>
+    <string name="fetch">chercher</string>
+    <string name="error_fetch">La vidéo n\'a pas pu être téléchargée : %1$s</string>
+    <string name="ytdlp_row">téléchargeur de vidéos : %1$s</string>
+    <string name="ytdlp_update">le mettre à jour</string>
+    <string name="ytdlp_updating">mise à jour…</string>
+</resources>

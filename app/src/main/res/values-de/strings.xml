@@ -150,4 +150,5 @@
     <string name="log_pic_straight">harter Ein- und Ausstieg</string>
     <string name="log_text">Text</string>
     <string name="log_s">s</string>
+    <string name="error_no_connection">Keine Verbindung.</string>
 </resources>

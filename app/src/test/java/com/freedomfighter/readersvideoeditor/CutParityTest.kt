@@ -1,6 +1,7 @@
 package com.freedomfighter.readersvideoeditor
 
 import com.freedomfighter.readersvideoeditor.cut.ArraySound
+import com.freedomfighter.readersvideoeditor.cut.C
 import com.freedomfighter.readersvideoeditor.cut.Cue
 import com.freedomfighter.readersvideoeditor.cut.Cuts
 import com.freedomfighter.readersvideoeditor.cut.Pieces
@@ -183,6 +184,7 @@ class CutParityTest {
             val actual = Cuts.compute(
                 sound, tokens(sets.getJSONArray(case.getString("tokens"))), ranges(case.getJSONArray("ranges")),
                 case.getDouble("fade"), duration, case.getBoolean("inverse"), case.getBoolean("estimated"),
+                reach = C.DESKTOP_ESTIMATED_PLAY,   // the desktop's value: the phone's differs on purpose (docs/NOTES.md)
             )
             val out = case.getJSONArray("out")
             assertEquals("$what: pieces", out.length(), actual.size)

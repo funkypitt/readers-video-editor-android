@@ -96,16 +96,16 @@ object Cuts {
      */
     fun compute(
         sound: Sound?, tokens: List<Token>, ranges: List<IntRange>, fade: Double, duration: Double,
-        inverse: Boolean = false, estimated: Boolean = false,
+        inverse: Boolean = false, estimated: Boolean = false, reach: Double = C.ESTIMATED_PLAY,
     ): List<Cut> {
         val n = tokens.size
         var clean = cleanRanges(ranges, n)
         if (inverse) clean = complement(clean, n)
         if (clean.isEmpty()) return emptyList()
         val endMedia = if (duration > 0) duration else tokens.last().end
-        val (aimBefore, aimAfter, reach) = margins(fade)
+        val (aimBefore, aimAfter, reachOut) = margins(fade)
         val overrun = if (inverse) 0.0 else 0.04
-        val play = if (estimated) C.ESTIMATED_PLAY else 0.0
+        val play = if (estimated) reach else 0.0
 
         class M(var d: Double, var f: Double, val fi: Double, val fo: Double, val range: IntRange)
         val cuts = ArrayList<M>()
@@ -120,9 +120,9 @@ object Cuts {
             k = j + 1
             while (k < n && tokens[k].text == null) k++
             val nextStart = if (k < n) tokens[k].start else endMedia
-            val a = maxOf(0.0, prevEnd - overrun - play, dRaw - reach)
+            val a = maxOf(0.0, prevEnd - overrun - play, dRaw - reachOut)
             var d = quietPoint(sound, minOf(a, dRaw), minOf(dRaw + play, fRaw), dRaw - aimBefore)
-            val b = minOf(endMedia, nextStart + overrun + play, fRaw + reach)
+            val b = minOf(endMedia, nextStart + overrun + play, fRaw + reachOut)
             var f = quietPoint(sound, maxOf(fRaw - play, d), maxOf(b, fRaw), fRaw + aimAfter)
             if (inverse && i == 0) d = 0.0
             if (inverse && j == n - 1) f = endMedia
