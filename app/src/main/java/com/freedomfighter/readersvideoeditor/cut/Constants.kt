@@ -1,0 +1,35 @@
+package com.freedomfighter.readersvideoeditor.cut
+
+/**
+ * The constants of the cutting method, as the desktop app has them
+ * (readers-video-editor/readers_video_editor.py, lines 53–66). Any value changed here must be
+ * written down in docs/NOTES.md with the measure that justifies it.
+ */
+object C {
+    /** A gap this long between two words becomes a token "without words" of its own, markable like a word. */
+    const val PAUSE_GAP = 2.0
+    /** At the very start and end of the file the marker appears from this on: microphone noises sit there. */
+    const val EDGE_GAP = 0.3
+    const val FADE_DEFAULT = 0.5
+    val FADES = listOf(0.0, 0.2, 0.5, 1.0, 1.5)
+    /** A join that removes less than this is a straight cut in the picture: a fade there would blink. */
+    const val IMAGE_FADE_MIN = 1.0
+    /** The shortest fade, even with "fade = 0". */
+    const val ANTI_CLICK = 0.01
+    /** Words placed from phrases, not heard one by one: the quiet point is looked for on both sides. */
+    const val ESTIMATED_PLAY = 0.25
+    /** Below this, a dip is part of the speech. */
+    const val PAUSE_SPEECH = 0.15
+    /** From this on, a pause of the voice serves as a landmark for the ends of sentences. */
+    const val PAUSE_MARK = 0.25
+    const val SENTENCE_END = ".!?…"
+    const val PUNCTUATION = "$SENTENCE_END,;:—–"
+    const val CLOSERS = "»\"”’')]   "
+
+    /** No word lasts longer than this… */
+    const val WORD_MAX_DUR = 3.0
+    /** …nor this many times the median word of its segment. */
+    const val WORD_RATIO = 4.0
+    /** The length given back to such a word, in characters a second. */
+    const val WORD_CPS = 14.0
+}

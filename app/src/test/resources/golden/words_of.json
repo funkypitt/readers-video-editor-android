@@ -1,0 +1,264 @@
+[
+ {
+  "text": "Bonjour à tous, et bienvenue dans cette courte démonstration.",
+  "out": [
+   "Bonjour",
+   "à",
+   "tous,",
+   "et",
+   "bienvenue",
+   "dans",
+   "cette",
+   "courte",
+   "démonstration."
+  ],
+  "strength": [
+   0,
+   0,
+   1,
+   0,
+   0,
+   0,
+   0,
+   0,
+   2
+  ]
+ },
+ {
+  "text": "Nous allons couper une vidéo en surlignant son texte.",
+  "out": [
+   "Nous",
+   "allons",
+   "couper",
+   "une",
+   "vidéo",
+   "en",
+   "surlignant",
+   "son",
+   "texte."
+  ],
+  "strength": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   2
+  ]
+ },
+ {
+  "text": "The words are placed on the moments where the voice speaks.",
+  "out": [
+   "The",
+   "words",
+   "are",
+   "placed",
+   "on",
+   "the",
+   "moments",
+   "where",
+   "the",
+   "voice",
+   "speaks."
+  ],
+  "strength": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   2
+  ]
+ },
+ {
+  "text": "Is that clear? Good, then let us go on.",
+  "out": [
+   "Is",
+   "that",
+   "clear?",
+   "Good,",
+   "then",
+   "let",
+   "us",
+   "go",
+   "on."
+  ],
+  "strength": [
+   0,
+   0,
+   2,
+   1,
+   0,
+   0,
+   0,
+   0,
+   2
+  ]
+ },
+ {
+  "text": "Voilà : une phrase, puis une autre ; et enfin la dernière !",
+  "out": [
+   "Voilà :",
+   "une",
+   "phrase,",
+   "puis",
+   "une",
+   "autre ;",
+   "et",
+   "enfin",
+   "la",
+   "dernière !"
+  ],
+  "strength": [
+   1,
+   0,
+   1,
+   0,
+   0,
+   1,
+   0,
+   0,
+   0,
+   2
+  ]
+ },
+ {
+  "text": "Thank you for listening, and goodbye.",
+  "out": [
+   "Thank",
+   "you",
+   "for",
+   "listening,",
+   "and",
+   "goodbye."
+  ],
+  "strength": [
+   0,
+   0,
+   0,
+   1,
+   0,
+   2
+  ]
+ },
+ {
+  "text": "« Bonjour », dit-il .",
+  "out": [
+   "« Bonjour »,",
+   "dit-il ."
+  ],
+  "strength": [
+   1,
+   2
+  ]
+ },
+ {
+  "text": "— Oui ? Non !",
+  "out": [
+   "— Oui ?",
+   "Non !"
+  ],
+  "strength": [
+   2,
+   2
+  ]
+ },
+ {
+  "text": "l'eau, 3,5 km… ensuite",
+  "out": [
+   "l'eau,",
+   "3,5",
+   "km…",
+   "ensuite"
+  ],
+  "strength": [
+   1,
+   0,
+   2,
+   0
+  ]
+ },
+ {
+  "text": "¿Qué tal? ¡Bien!",
+  "out": [
+   "¿Qué",
+   "tal?",
+   "¡Bien!"
+  ],
+  "strength": [
+   0,
+   2,
+   2
+  ]
+ },
+ {
+  "text": "   ",
+  "out": [],
+  "strength": []
+ },
+ {
+  "text": ") seul au début",
+  "out": [
+   ") seul",
+   "au",
+   "début"
+  ],
+  "strength": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "text": "fin entre guillemets.»",
+  "out": [
+   "fin",
+   "entre",
+   "guillemets.»"
+  ],
+  "strength": [
+   0,
+   0,
+   2
+  ]
+ },
+ {
+  "text": "a b c",
+  "out": [
+   "a",
+   "b",
+   "c"
+  ],
+  "strength": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "text": "x²  ½ Ⅻ",
+  "out": [
+   "x²",
+   "½",
+   "Ⅻ"
+  ],
+  "strength": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "text": "« »",
+  "out": [],
+  "strength": []
+ }
+]

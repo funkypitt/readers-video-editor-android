@@ -1,0 +1,38 @@
+{
+ "rate": 16000,
+ "duration": 27.7866875,
+ "cues": [
+  [
+   0.6,
+   3.89,
+   "Bonjour à tous, et bienvenue dans cette courte démonstration."
+  ],
+  [
+   4.19,
+   7.022,
+   "Nous allons couper une vidéo en surlignant son texte."
+  ],
+  [
+   9.422,
+   12.815,
+   "The words are placed on the moments where the voice speaks."
+  ],
+  [
+   13.715,
+   16.772,
+   "Is that clear? Good, then let us go on."
+  ],
+  [
+   19.772,
+   23.582,
+   "Voilà : une phrase, puis une autre ; et enfin la dernière !"
+  ],
+  [
+   24.082,
+   26.587,
+   "Thank you for listening, and goodbye."
+  ]
+ ],
+ "made_with": "readers-video-editor 1.10.0",
+ "numpy": "1.26.4"
+}
