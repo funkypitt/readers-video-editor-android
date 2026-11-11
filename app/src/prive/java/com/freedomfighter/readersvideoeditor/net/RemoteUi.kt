@@ -36,6 +36,26 @@ object RemoteUi {
         }
     }
 
+    /** In the settings: the version of the video fetcher, and a way to bring it up to date. */
+    @Composable
+    fun SettingsRows() {
+        val ctx = androidx.compose.ui.platform.LocalContext.current
+        var version by remember { mutableStateOf("…") }
+        var updating by remember { mutableStateOf(false) }
+        androidx.compose.runtime.LaunchedEffect(updating) {
+            if (updating) {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { Fetcher.update(ctx) } }
+                updating = false
+            }
+            version = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Fetcher.version(ctx) }.ifBlank { "–" }
+        }
+        com.freedomfighter.readersvideoeditor.ui.TextRow(
+            stringResource(R.string.ytdlp_row),
+            secondary = version.take(10) + " · " + stringResource(if (updating) R.string.ytdlp_updating else R.string.ytdlp_update),
+            onClick = if (updating) null else ({ updating = true }),
+        )
+    }
+
     /** What went wrong, in the private build's words. */
     fun fetchError(context: android.content.Context, detail: String): String = context.getString(R.string.error_fetch, detail)
 }

@@ -90,6 +90,7 @@ fun projectLine(activity: MainActivity, p: Project): String {
         is ProjectState.Waiting -> ctx.getString(R.string.state_waiting)
         is ProjectState.Stopped -> ctx.getString(R.string.state_stopped, state.percent)
         is ProjectState.New -> ctx.getString(R.string.state_new)
+        is ProjectState.NoSpeech -> ctx.getString(R.string.state_no_speech)
     }
 }
 
@@ -100,4 +101,6 @@ sealed interface ProjectState {
     data class Working(val percent: Int) : ProjectState
     data class Stopped(val percent: Int) : ProjectState
     data object Ready : ProjectState
+    /** Transcribed, and nothing was said: music, silence. */
+    data object NoSpeech : ProjectState
 }

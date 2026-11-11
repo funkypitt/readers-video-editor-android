@@ -37,6 +37,7 @@ import com.freedomfighter.readersvideoeditor.ui.Page
 import com.freedomfighter.readersvideoeditor.ui.ReaderTheme
 import com.freedomfighter.readersvideoeditor.ui.Screen
 import com.freedomfighter.readersvideoeditor.ui.SetupScreen
+import com.freedomfighter.readersvideoeditor.ui.SettingsScreen
 import com.freedomfighter.readersvideoeditor.ui.WorkshopScreen
 import com.freedomfighter.readersvideoeditor.data.Stage
 import com.freedomfighter.readersvideoeditor.ui.Small
@@ -118,7 +119,7 @@ class MainActivity : ComponentActivity() {
                     else -> SetupScreen(this, p)
                 }
             }
-            is Screen.Settings -> HomeScreen(this)
+            is Screen.Settings -> SettingsScreen(this)
         }
     }
 

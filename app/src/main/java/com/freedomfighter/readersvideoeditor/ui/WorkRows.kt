@@ -42,7 +42,9 @@ fun WorkRows(activity: MainActivity, p: Project, readable: Boolean) {
         p.stage == Stage.READY -> T(stringResource(R.string.state_ready), Modifier.padding(horizontal = rowPadH, vertical = 10.dp), align = TextAlign.Start)
         else -> {
             val error = if (Live.errorProjectId == p.id) Live.error else p.error
-            if (error.isNotBlank()) Small(error, Modifier.padding(horizontal = rowPadH).padding(bottom = 8.dp), color = LocalColors.current.fg, maxLines = 6)
+            if (error.isNotBlank()) Small(errorText(ctx, error), Modifier.padding(horizontal = rowPadH).padding(bottom = 8.dp), color = LocalColors.current.fg, maxLines = 6)
+            // Nothing heard: trying again would only say it again.
+            if (isFinal(error)) return
             val modelHere by produceState<Boolean?>(null, p.model, Live.phase) {
                 value = withContext(Dispatchers.IO) { Models.isDownloaded(ctx, Models.byKey(p.model)) }
             }

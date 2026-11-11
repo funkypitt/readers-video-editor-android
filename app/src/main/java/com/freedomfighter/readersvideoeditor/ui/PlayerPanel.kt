@@ -132,6 +132,7 @@ fun PlayerControls(playback: Playback, canPlayEdit: Boolean, onPlayEdit: () -> U
             when { playback.waiting -> "…"; playback.playing && playback.edit == null -> "❚❚"; else -> "▶" },
             active = playback.playing && playback.edit == null, modifier = Modifier.weight(0.7f),
             secondary = clock(playback.positionMs),
+            spoken = stringResource(when { playback.waiting -> R.string.cd_waiting; playback.playing && playback.edit == null -> R.string.cd_pause; else -> R.string.cd_play }),
         ) { playback.toggle() }
         Seg(stringResource(R.string.forward_10), false, Modifier.weight(0.68f)) { playback.skip(10_000) }
         Seg(

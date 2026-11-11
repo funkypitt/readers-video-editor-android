@@ -4,7 +4,7 @@
     <string name="address_hint">YouTube or X address</string>
     <string name="fetch">fetch</string>
     <string name="error_fetch">The video could not be fetched: %1$s</string>
-    <string name="ytdlp_row">video fetcher: %1$s</string>
+    <string name="ytdlp_row">video fetcher</string>
     <string name="ytdlp_update">bring it up to date</string>
     <string name="ytdlp_updating">updating…</string>
 </resources>

@@ -182,7 +182,7 @@ class WorkService : Service() {
     /** A video from an address, into a new project's folder; the project then waits on its page. */
     private suspend fun fetch(job: Job) {
         Live.phase = Live.FETCH; Live.percent = 0
-        if (!online()) throw IllegalStateException(getString(R.string.error_no_connection))
+        if (!online()) throw Refused(Refused.Reason.NO_NETWORK)
         val dir = app.projects.dir(job.projectId)
         val got = withContext(Dispatchers.IO) {
             Fetcher.fetch(this@WorkService, job.url, dir, job.projectId, { Live.percent = it.coerceIn(0, 99) }, { cancelled.get() })
@@ -212,7 +212,7 @@ class WorkService : Service() {
         val ok = try {
             Exporter.run(this, composition, out, video, Exporter.outputShortSide(p.width, p.height), { Live.percent = it.coerceIn(0, 99) }, { cancelled.get() })
         } catch (e: ExportException) {
-            out.delete(); throw IllegalStateException(getString(R.string.error_export, e.errorCodeName), e)
+            out.delete(); throw IllegalStateException(e.errorCodeName, e)
         }
         if (!ok) return
         android.util.Log.d(TAG, "export: done in ${SystemClock.elapsedRealtime() - started} ms, ${out.length()} bytes")
@@ -229,15 +229,15 @@ class WorkService : Service() {
         return caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
     }
 
+    /**
+     * Why the work stopped, as a code kept with the project and turned into words only when shown
+     * (`ui.errorText`): written as text, it stayed in the language the phone had at that moment.
+     */
     private fun describe(e: Exception): String = when ((e as? Refused)?.reason) {
-        Refused.Reason.NO_MODEL -> getString(R.string.error_no_model)
-        Refused.Reason.NO_NETWORK -> getString(R.string.error_no_network)
-        Refused.Reason.NO_MEMORY -> getString(R.string.error_memory)
-        Refused.Reason.NO_SPACE -> getString(R.string.error_no_space, com.freedomfighter.readersvideoeditor.ui.sizeText(this, (e as Refused).bytes))
-        Refused.Reason.SOURCE_GONE -> getString(R.string.error_source)
-        Refused.Reason.NO_SPEECH -> getString(R.string.error_no_speech)
-        null -> (if (e is IllegalStateException && e.cause is ExportException) e.message.orEmpty()
-                 else getString(R.string.error_failed, e.message ?: e.javaClass.simpleName)).take(400)
+        Refused.Reason.NO_SPACE -> "NO_SPACE:" + (e as Refused).bytes
+        null -> if (e is IllegalStateException && e.cause is ExportException) "EXPORT:" + (e.cause as ExportException).errorCodeName
+                else ("FAILED:" + (e.message ?: e.javaClass.simpleName)).take(400)
+        else -> (e as Refused).reason.name
     }
 
     // ---- the service around the work ----
@@ -276,7 +276,7 @@ class WorkService : Service() {
         WhisperLib.cancel()
         val id = Live.projectId.ifBlank { queue.peek()?.projectId.orEmpty() }
         if (id.isNotBlank()) {
-            val why = getString(R.string.error_system_stopped)
+            val why = "SYSTEM_STOPPED"
             Live.errorProjectId = id; Live.error = why
             app.projects.update(id) { it.copy(error = why) }
         }

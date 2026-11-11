@@ -4,7 +4,7 @@
     <string name="address_hint">адрес YouTube или X</string>
     <string name="fetch">загрузить</string>
     <string name="error_fetch">Не удалось загрузить видео: %1$s</string>
-    <string name="ytdlp_row">загрузчик видео: %1$s</string>
+    <string name="ytdlp_row">загрузчик видео</string>
     <string name="ytdlp_update">обновить</string>
     <string name="ytdlp_updating">обновление…</string>
 </resources>

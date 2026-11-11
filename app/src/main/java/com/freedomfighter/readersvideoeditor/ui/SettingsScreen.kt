@@ -1,0 +1,115 @@
+package com.freedomfighter.readersvideoeditor.ui
+
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.freedomfighter.readers.speech.whisper.Model
+import com.freedomfighter.readers.speech.whisper.Models
+import com.freedomfighter.readers.speech.whisper.Prompts
+import com.freedomfighter.readersvideoeditor.BuildConfig
+import com.freedomfighter.readersvideoeditor.MainActivity
+import com.freedomfighter.readersvideoeditor.R
+import com.freedomfighter.readersvideoeditor.data.Align
+import com.freedomfighter.readersvideoeditor.data.FontChoice
+import com.freedomfighter.readersvideoeditor.data.Prefs
+import com.freedomfighter.readersvideoeditor.data.TextSize
+import com.freedomfighter.readersvideoeditor.net.RemoteUi
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/**
+ * The look of the app (each row turns to the next choice), the language and quality a new
+ * project starts with, the transcription models on the phone, and what the app is.
+ */
+@Composable
+fun SettingsScreen(activity: MainActivity) {
+    val ctx = LocalContext.current
+    val prefs = activity.app.prefs
+    val s by prefs.settings.collectAsState()
+    var menu by remember { mutableStateOf("") }
+    var deleting by remember { mutableStateOf<Model?>(null) }
+    var modelsChanged by remember { mutableIntStateOf(0) }
+    val models by produceState(emptyList<Pair<Model, Boolean>>(), modelsChanged) {
+        // (model, kept by this app) for every model the phone has, here or in a sibling app
+        value = withContext(Dispatchers.IO) {
+            Models.ALL.filter { Models.isDownloaded(ctx, it) }.map { it to Models.file(ctx, it).isFile }
+        }
+    }
+    Page {
+        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBars)) {
+            ScreenTitle(stringResource(R.string.settings), onBack = { activity.nav.back() })
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 4.dp)) {
+                TextRow(stringResource(R.string.theme_row, themeName(s.theme))) { prefs.nextTheme() }
+                TextRow(stringResource(R.string.font_row, stringResource(when (s.font) {
+                    FontChoice.SERIF -> R.string.font_serif; FontChoice.SANS -> R.string.font_sans; FontChoice.MONO -> R.string.font_mono
+                }))) { prefs.setFont(FontChoice.entries[(s.font.ordinal + 1) % FontChoice.entries.size]) }
+                TextRow(stringResource(R.string.size_row, stringResource(when (s.textSize) {
+                    TextSize.SMALL -> R.string.size_small; TextSize.MEDIUM -> R.string.size_medium; TextSize.LARGE -> R.string.size_large
+                }))) { prefs.setTextSize(TextSize.entries[(s.textSize.ordinal + 1) % TextSize.entries.size]) }
+                TextRow(stringResource(R.string.align_row, stringResource(if (s.align == Align.LEFT) R.string.align_left else R.string.align_center))) {
+                    prefs.setAlign(if (s.align == Align.LEFT) Align.CENTER else Align.LEFT)
+                }
+                TextRow(stringResource(R.string.haptics_row, stringResource(if (s.haptics) R.string.yes else R.string.no))) { prefs.setHaptics(!s.haptics) }
+
+                Small(stringResource(R.string.new_projects_header), Modifier.padding(horizontal = rowPadH).padding(top = 22.dp, bottom = 4.dp))
+                TextRow(stringResource(R.string.default_language_row, languageName(ctx, prefs.newProjectLanguage()))) { menu = "language" }
+                TextRow(stringResource(R.string.default_quality_row, qualityName(ctx, s.model))) { menu = "quality" }
+
+                Small(stringResource(R.string.models_header), Modifier.padding(horizontal = rowPadH).padding(top = 22.dp, bottom = 4.dp))
+                if (models.isEmpty()) Small(stringResource(R.string.models_none), Modifier.padding(horizontal = rowPadH, vertical = 6.dp), maxLines = 3)
+                for ((m, own) in models) {
+                    TextRow(
+                        stringResource(R.string.model_row, qualityName(ctx, m.key), sizeText(ctx, m.mb * 1_000_000L)),
+                        secondary = stringResource(if (own) R.string.model_delete else R.string.model_shared),
+                        onClick = if (own) ({ deleting = m }) else null,
+                    )
+                }
+                RemoteUi.SettingsRows()
+
+                Small(stringResource(R.string.about_header), Modifier.padding(horizontal = rowPadH).padding(top = 22.dp, bottom = 4.dp))
+                TextRow(stringResource(R.string.about_version, BuildConfig.VERSION_NAME), secondary = stringResource(R.string.about_licence))
+                TextRow(stringResource(R.string.source_code), secondary = SOURCE) {
+                    runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(SOURCE))) }
+                }
+                VSpace(24.dp)
+            }
+        }
+        when (menu) {
+            "language" -> TextMenu(stringResource(R.string.spoken_language_title),
+                Prompts.choices(Prefs.deviceLanguage()).map { code -> MenuItem(languageName(ctx, code)) { prefs.rememberLanguage(code) } },
+                onDismiss = { menu = "" })
+            "quality" -> TextMenu(stringResource(R.string.quality_title), buildList {
+                add(MenuItem(qualityName(ctx, "normal")) { prefs.setModel("normal") })
+                if (highAllowed(ctx)) add(MenuItem(qualityName(ctx, "high"), ctx.getString(R.string.quality_high_slow)) { prefs.setModel("high") })
+                else add(MenuItem(qualityName(ctx, "high"), ctx.getString(R.string.quality_high_memory)) { })
+            }, onDismiss = { menu = "" })
+        }
+        deleting?.let { m ->
+            TextMenu(stringResource(R.string.model_delete_title), listOf(
+                MenuItem(stringResource(R.string.delete), stringResource(R.string.model_delete_hint)) {
+                    Models.file(ctx, m).delete(); com.freedomfighter.readers.speech.share.ModelFiles.refresh(); modelsChanged++
+                }), onDismiss = { deleting = null })
+        }
+    }
+}
+
+private const val SOURCE = "https://github.com/funkypitt/readers-video-editor-android"

@@ -4,7 +4,7 @@
     <string name="address_hint">dirección de YouTube o X</string>
     <string name="fetch">traer</string>
     <string name="error_fetch">No se pudo descargar el vídeo: %1$s</string>
-    <string name="ytdlp_row">descargador de vídeos: %1$s</string>
+    <string name="ytdlp_row">descargador de vídeos</string>
     <string name="ytdlp_update">actualizarlo</string>
     <string name="ytdlp_updating">actualizando…</string>
 </resources>

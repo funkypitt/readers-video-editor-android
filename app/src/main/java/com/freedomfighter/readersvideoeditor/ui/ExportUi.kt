@@ -127,7 +127,7 @@ fun ExportPanel(p: Project): Boolean {
                 }
             }
             else -> {
-                Small(error, Modifier.padding(horizontal = rowPadH, vertical = 10.dp), color = colors.fg, maxLines = 6)
+                Small(errorText(ctx, error), Modifier.padding(horizontal = rowPadH, vertical = 10.dp), color = colors.fg, maxLines = 6)
                 Seg(stringResource(R.string.close), false, Modifier.fillMaxWidth()) { Live.error = ""; Live.errorProjectId = "" }
             }
         }

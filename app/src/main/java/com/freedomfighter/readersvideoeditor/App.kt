@@ -26,6 +26,7 @@ class App : Application() {
         p.id in Live.waiting -> ProjectState.Waiting
         p.stage == Stage.READY -> ProjectState.Ready
         p.stage == Stage.NEW -> ProjectState.New
+        com.freedomfighter.readersvideoeditor.ui.isFinal(p.error) -> ProjectState.NoSpeech
         else -> ProjectState.Stopped(Prepare.progress(projects, p))
     }
 }

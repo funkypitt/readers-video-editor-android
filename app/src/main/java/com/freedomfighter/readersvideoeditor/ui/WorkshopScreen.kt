@@ -33,6 +33,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -214,7 +219,10 @@ private fun Toolbar(ws: Workshop, onProduce: () -> Unit) {
 @Composable
 fun Seg(
     label: String, active: Boolean, modifier: Modifier = Modifier, enabled: Boolean = true,
-    secondary: String? = null, onClick: () -> Unit,
+    secondary: String? = null,
+    /** What a screen reader says, when the label is a sign (▶, ❚❚) rather than a word. */
+    spoken: String? = null,
+    onClick: () -> Unit,
 ) {
     val colors = LocalColors.current
     val typo = LocalTypo.current
@@ -228,6 +236,11 @@ fun Seg(
             .background(bg)
             .alpha(if (enabled) 1f else 0.35f)
             .noRippleClickable(enabled = enabled, onClick = onClick)
+            .semantics(mergeDescendants = true) {
+                role = Role.Button
+                if (spoken != null) contentDescription = spoken
+                if (active) selected = true
+            }
             .padding(horizontal = 6.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {

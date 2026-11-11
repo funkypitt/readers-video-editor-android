@@ -7,5 +7,8 @@ object RemoteUi {
     @Composable
     fun AddressRow(onFetch: (String) -> Unit) = Unit
 
+    @Composable
+    fun SettingsRows() = Unit
+
     fun fetchError(context: android.content.Context, detail: String): String = detail
 }
