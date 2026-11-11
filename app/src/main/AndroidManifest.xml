@@ -50,6 +50,11 @@
                 <data android:mimeType="audio/*" />
             </intent-filter>
         </activity-alias>
+        <!-- Fetching the model, extracting and transcribing the sound, exporting the edit. -->
+        <service
+            android:name=".work.WorkService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync|mediaProcessing" />
         <!-- The copy of the last export, for the share menu offered right after it is saved. -->
         <provider
             android:name="androidx.core.content.FileProvider"

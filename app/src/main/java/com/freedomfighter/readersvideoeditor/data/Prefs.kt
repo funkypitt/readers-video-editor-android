@@ -18,7 +18,11 @@ data class Settings(
     val textSize: TextSize = TextSize.MEDIUM,
     val align: Align = Align.LEFT,
     val haptics: Boolean = true,
-    /** The spoken language a new project starts with: "" lets whisper find it. */
+    /**
+     * The spoken language last chosen: "" never chosen (a new project starts with the phone's
+     * language), "auto" left to whisper, else a language code. Detection is a choice one makes:
+     * on a short or unclear start whisper may take French for English, and then it translates.
+     */
     val language: String = "",
     /** The transcription model a new project starts with: "normal" or "high" (see Models.byKey). */
     val model: String = "normal",
@@ -58,6 +62,16 @@ class Prefs(context: Context) {
 
     /** One tap: the next theme, round and round — the two inks first, then the Plume palettes. */
     fun nextTheme() = setTheme(Palettes.next(_settings.value.theme))
+
+    /** The language a new project starts with ("" = left to whisper). */
+    fun newProjectLanguage(): String = when (val l = _settings.value.language) {
+        "" -> deviceLanguage()
+        "auto" -> ""
+        else -> l
+    }
+
+    /** Remembers the language chosen on a project ("" = detection) for the next one. */
+    fun rememberLanguage(code: String) = setLanguage(code.ifBlank { "auto" })
 
     companion object {
         /** The phone's language: what whisper is offered first. */

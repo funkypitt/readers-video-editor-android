@@ -26,6 +26,8 @@ import com.freedomfighter.readersvideoeditor.MainActivity
 import com.freedomfighter.readersvideoeditor.R
 import com.freedomfighter.readersvideoeditor.data.Prefs
 import com.freedomfighter.readersvideoeditor.data.Project
+import com.freedomfighter.readersvideoeditor.data.Stage
+import com.freedomfighter.readersvideoeditor.work.Live
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.Locale
@@ -54,14 +56,17 @@ fun SetupScreen(activity: MainActivity, p: Project) {
                         onClick = { activity.relink(p.id) })
                     VSpace(12.dp)
                 }
-                TextRow(stringResource(R.string.spoken_language, languageName(ctx, p.language)), onClick = { menu = "language" })
+                // Chosen before the work starts; after that, the pieces already written were made with them.
+                val choosing = p.stage == Stage.NEW && !Live.busy(p.id)
+                TextRow(stringResource(R.string.spoken_language, languageName(ctx, p.language.ifBlank { p.heardLanguage })),
+                    onClick = if (choosing) ({ menu = "language" }) else null)
                 TextRow(
                     stringResource(R.string.quality, qualityName(ctx, p.model)),
-                    secondary = qualityNote(p.model),
-                    onClick = { menu = "quality" },
+                    secondary = if (choosing) qualityNote(p.model) else null,
+                    onClick = if (choosing) ({ menu = "quality" }) else null,
                 )
                 VSpace(12.dp)
-                TextRow(stringResource(R.string.transcribe), inverted = readable, onClick = { if (readable) activity.startPrepare(p.id) })
+                WorkRows(activity, p, readable)
                 VSpace(28.dp)
                 TextRow(stringResource(R.string.delete_project), size = LocalTypo.current.title, onClick = { menu = "delete" })
             }
@@ -72,7 +77,7 @@ fun SetupScreen(activity: MainActivity, p: Project) {
                 Prompts.choices(Prefs.deviceLanguage()).map { code ->
                     MenuItem(languageName(ctx, code)) {
                         activity.app.projects.update(p.id) { it.copy(language = code) }
-                        activity.app.prefs.setLanguage(code)
+                        activity.app.prefs.rememberLanguage(code)
                     }
                 },
                 onDismiss = { menu = "" },

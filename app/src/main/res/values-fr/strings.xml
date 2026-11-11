@@ -57,4 +57,26 @@
     <string name="size_mb">%1$d Mo</string>
     <string name="size_gb">%1$.1f Go</string>
     <string name="delete_keeps_original">le fichier d\'origine reste où il est</string>
+    <string name="phase_model">téléchargement du modèle… %1$d %%</string>
+    <string name="phase_fetch">téléchargement de la vidéo… %1$d %%</string>
+    <string name="phase_extract">extraction du son… %1$d %%</string>
+    <string name="phase_transcribe">transcription… %1$d %%</string>
+    <string name="phase_layout">mise en page du texte…</string>
+    <string name="phase_export">production du montage… %1$d %%</string>
+    <string name="remaining_min">encore environ %1$d min</string>
+    <string name="remaining_h">encore environ %1$d h %2$02d</string>
+    <string name="leave_note">Vous pouvez quitter l\'app : le travail continue, et reprend là où il en était s\'il est interrompu.</string>
+    <string name="resume">reprendre</string>
+    <string name="retry">réessayer</string>
+    <string name="transcribe_fetch">télécharger le modèle et transcrire</string>
+    <string name="interrupted">reprendre la transcription</string>
+    <string name="interrupted_hint">%1$s · arrêtée à %2$d %%</string>
+    <string name="channel_work">Transcription et export</string>
+    <string name="error_no_model">Le modèle de transcription n\'est pas sur le téléphone.</string>
+    <string name="error_no_network">Pas de connexion : le modèle n\'a pas pu être téléchargé.</string>
+    <string name="error_memory">Pas assez de mémoire libre sur le téléphone pour l\'instant. Fermez d\'autres apps, ou choisissez la qualité normale.</string>
+    <string name="error_source">Le fichier d\'origine ne peut plus être lu.</string>
+    <string name="error_no_speech">Aucune parole n\'a été entendue dans ce fichier.</string>
+    <string name="error_system_stopped">Le téléphone a arrêté le travail : il en permet six heures par jour. Ce qui est fait est gardé ; reprenez plus tard.</string>
+    <string name="error_failed">Le travail s\'est arrêté : %1$s</string>
 </resources>

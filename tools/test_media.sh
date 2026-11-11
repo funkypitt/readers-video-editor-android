@@ -3,6 +3,7 @@
 # text with pauses. Never a personal recording (CHANTIER.md §0).
 #
 #   tools/test_media.sh OUT_DIR [minutes]     → OUT_DIR/test-<minutes>min.mp4 and .m4a
+#   SIZE=640x360 tools/test_media.sh …         a lighter picture (an emulator has little room)
 #
 # Two minutes for the everyday checks, twenty-five for the interrupted transcription (§11.2).
 set -euo pipefail
@@ -51,7 +52,7 @@ dur=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$tmp/voice.wav
 # A faint hiss under the voice, as any microphone has.
 ffmpeg -v error -y -i "$tmp/voice.wav" -f lavfi -i "anoisesrc=r=48000:a=0.002:seed=7" \
   -filter_complex "[0:a][1:a]amix=inputs=2:duration=first:normalize=0" -ar 48000 -ac 1 "$tmp/sound.wav"
-ffmpeg -v error -y -f lavfi -i "testsrc2=size=1280x720:rate=30" -i "$tmp/sound.wav" -t "$dur" \
+ffmpeg -v error -y -f lavfi -i "testsrc2=size=${SIZE:-1280x720}:rate=30" -i "$tmp/sound.wav" -t "$dur" \
   -c:v libx264 -preset veryfast -crf 28 -pix_fmt yuv420p -c:a aac -b:a 128k -shortest -movflags +faststart \
   "$out/test-${minutes}min.mp4"
 ffmpeg -v error -y -i "$tmp/sound.wav" -c:a aac -b:a 96k "$out/test-${minutes}min.m4a"

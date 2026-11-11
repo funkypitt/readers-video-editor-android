@@ -18,7 +18,7 @@ class NotUsable(val reason: Reason, val bytes: Long = 0) : Exception(reason.name
 }
 
 /** The projects on this phone, newest opened first. */
-class Projects(private val context: Context) {
+class Projects(private val context: Context, private val prefs: Prefs) {
     private val root = File(context.filesDir, "projects").apply { mkdirs() }
     private val _all = MutableStateFlow(load())
     val all: StateFlow<List<Project>> = _all
@@ -63,6 +63,7 @@ class Projects(private val context: Context) {
             id = newId(), name = displayName(uri), sourceUri = uri.toString(), sourceCopied = false,
             mime = context.contentResolver.getType(uri).orEmpty(), durationMs = probe.durationMs,
             hasVideo = probe.hasVideo, width = probe.width, height = probe.height,
+            language = prefs.newProjectLanguage(), model = prefs.settings.value.model,
         )
         save(p)
         return p
@@ -108,6 +109,7 @@ class Projects(private val context: Context) {
         val p = Project(
             id = id, name = name, sourceUri = Uri.fromFile(target).toString(), sourceCopied = true, mime = mime,
             durationMs = probe.durationMs, hasVideo = probe.hasVideo, width = probe.width, height = probe.height,
+            language = prefs.newProjectLanguage(), model = prefs.settings.value.model,
         )
         save(p)
         return p
@@ -120,6 +122,7 @@ class Projects(private val context: Context) {
         val p = Project(
             id = id, name = name, sourceUri = uri.toString(), sourceCopied = true, mime = "video/mp4",
             durationMs = probe.durationMs, hasVideo = probe.hasVideo, width = probe.width, height = probe.height,
+            language = prefs.newProjectLanguage(), model = prefs.settings.value.model,
         )
         save(p)
         return p

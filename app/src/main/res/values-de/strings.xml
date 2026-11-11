@@ -57,4 +57,26 @@
     <string name="size_mb">%1$d MB</string>
     <string name="size_gb">%1$.1f GB</string>
     <string name="delete_keeps_original">die Originaldatei bleibt, wo sie ist</string>
+    <string name="phase_model">Modell wird geladen … %1$d %%</string>
+    <string name="phase_fetch">Video wird geladen … %1$d %%</string>
+    <string name="phase_extract">Ton wird herausgelöst … %1$d %%</string>
+    <string name="phase_transcribe">Transkription … %1$d %%</string>
+    <string name="phase_layout">Text wird gesetzt …</string>
+    <string name="phase_export">Schnitt wird erstellt … %1$d %%</string>
+    <string name="remaining_min">noch etwa %1$d Min.</string>
+    <string name="remaining_h">noch etwa %1$d Std. %2$02d</string>
+    <string name="leave_note">Sie können die App verlassen: Die Arbeit geht weiter und setzt nach einer Unterbrechung dort fort, wo sie war.</string>
+    <string name="resume">weitermachen</string>
+    <string name="retry">erneut versuchen</string>
+    <string name="transcribe_fetch">Modell laden und transkribieren</string>
+    <string name="interrupted">Transkription fortsetzen</string>
+    <string name="interrupted_hint">%1$s · bei %2$d %% angehalten</string>
+    <string name="channel_work">Transkription und Export</string>
+    <string name="error_no_model">Das Transkriptionsmodell ist nicht auf dem Telefon.</string>
+    <string name="error_no_network">Keine Verbindung: Das Modell konnte nicht geladen werden.</string>
+    <string name="error_memory">Gerade nicht genug freier Speicher auf dem Telefon. Schließen Sie andere Apps oder wählen Sie die normale Qualität.</string>
+    <string name="error_source">Die Originaldatei kann nicht mehr gelesen werden.</string>
+    <string name="error_no_speech">In dieser Datei wurde keine Sprache gehört.</string>
+    <string name="error_system_stopped">Das Telefon hat die Arbeit angehalten: Es erlaubt sechs Stunden am Tag. Das Erledigte bleibt; machen Sie später weiter.</string>
+    <string name="error_failed">Die Arbeit wurde angehalten: %1$s</string>
 </resources>

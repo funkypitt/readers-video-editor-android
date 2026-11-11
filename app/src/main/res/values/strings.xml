@@ -58,4 +58,26 @@
     <string name="size_mb">%1$d MB</string>
     <string name="size_gb">%1$.1f GB</string>
     <string name="delete_keeps_original">the original file stays where it is</string>
+    <string name="phase_model">downloading the model… %1$d %%</string>
+    <string name="phase_fetch">fetching the video… %1$d %%</string>
+    <string name="phase_extract">taking out the sound… %1$d %%</string>
+    <string name="phase_transcribe">transcribing… %1$d %%</string>
+    <string name="phase_layout">laying out the text…</string>
+    <string name="phase_export">producing the edit… %1$d %%</string>
+    <string name="remaining_min">about %1$d min left</string>
+    <string name="remaining_h">about %1$d h %2$02d left</string>
+    <string name="leave_note">You can leave the app: the work goes on, and picks up where it was if it is interrupted.</string>
+    <string name="resume">pick up again</string>
+    <string name="retry">try again</string>
+    <string name="transcribe_fetch">download the model and transcribe</string>
+    <string name="interrupted">pick up the transcription</string>
+    <string name="interrupted_hint">%1$s · stopped at %2$d %%</string>
+    <string name="channel_work">Transcription and export</string>
+    <string name="error_no_model">The transcription model is not on the phone.</string>
+    <string name="error_no_network">No connection: the model could not be downloaded.</string>
+    <string name="error_memory">Not enough free memory on the phone right now. Close other apps, or choose the normal quality.</string>
+    <string name="error_source">The original file can no longer be read.</string>
+    <string name="error_no_speech">No speech was heard in this file.</string>
+    <string name="error_system_stopped">The phone stopped the work: it allows six hours of it a day. What was done is kept; pick it up again later.</string>
+    <string name="error_failed">The work stopped: %1$s</string>
 </resources>

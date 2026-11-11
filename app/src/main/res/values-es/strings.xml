@@ -57,4 +57,26 @@
     <string name="size_mb">%1$d MB</string>
     <string name="size_gb">%1$.1f GB</string>
     <string name="delete_keeps_original">el archivo original se queda donde está</string>
+    <string name="phase_model">descargando el modelo… %1$d %%</string>
+    <string name="phase_fetch">descargando el vídeo… %1$d %%</string>
+    <string name="phase_extract">extrayendo el sonido… %1$d %%</string>
+    <string name="phase_transcribe">transcribiendo… %1$d %%</string>
+    <string name="phase_layout">maquetando el texto…</string>
+    <string name="phase_export">produciendo el montaje… %1$d %%</string>
+    <string name="remaining_min">quedan unos %1$d min</string>
+    <string name="remaining_h">quedan unas %1$d h %2$02d</string>
+    <string name="leave_note">Puede salir de la app: el trabajo sigue y, si se interrumpe, continúa donde se quedó.</string>
+    <string name="resume">retomar</string>
+    <string name="retry">reintentar</string>
+    <string name="transcribe_fetch">descargar el modelo y transcribir</string>
+    <string name="interrupted">retomar la transcripción</string>
+    <string name="interrupted_hint">%1$s · detenida al %2$d %%</string>
+    <string name="channel_work">Transcripción y exportación</string>
+    <string name="error_no_model">El modelo de transcripción no está en el teléfono.</string>
+    <string name="error_no_network">Sin conexión: no se pudo descargar el modelo.</string>
+    <string name="error_memory">No hay suficiente memoria libre en el teléfono ahora. Cierre otras apps o elija la calidad normal.</string>
+    <string name="error_source">El archivo original ya no se puede leer.</string>
+    <string name="error_no_speech">No se ha oído ninguna voz en este archivo.</string>
+    <string name="error_system_stopped">El teléfono detuvo el trabajo: permite seis horas al día. Lo hecho se conserva; retómelo más tarde.</string>
+    <string name="error_failed">El trabajo se detuvo: %1$s</string>
 </resources>

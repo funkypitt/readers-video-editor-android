@@ -42,6 +42,8 @@ import com.freedomfighter.readersvideoeditor.ui.T
 import com.freedomfighter.readersvideoeditor.ui.TextRow
 import com.freedomfighter.readersvideoeditor.ui.rowPadH
 import com.freedomfighter.readersvideoeditor.ui.sizeText
+import com.freedomfighter.readersvideoeditor.work.Live
+import com.freedomfighter.readersvideoeditor.work.WorkService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -179,12 +181,25 @@ class MainActivity : ComponentActivity() {
     }
 
     fun deleteProject(id: String) {
+        if (Live.busy(id)) WorkService.cancel(this)
         app.projects.delete(id)
         nav.home()
     }
 
-    /** J3 starts the preparation (extraction + transcription) here. */
-    fun startPrepare(id: String) = Unit
+    private val notifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
+    /**
+     * Starts a project's preparation (the sound, then its transcription). [fetchModel]: the person
+     * pressed the button that says the model is downloaded first.
+     */
+    fun startPrepare(id: String, fetchModel: Boolean) {
+        // The notification is where the work can be followed and stopped once the app is left;
+        // asked for once, and the work goes on without it if refused.
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+            runCatching { notifications.launch(android.Manifest.permission.POST_NOTIFICATIONS) }
+        app.projects.update(id) { it.copy(error = "") }
+        WorkService.prepare(this, id, fetchModel)
+    }
 
     private fun why(e: Exception): String = when ((e as? NotUsable)?.reason) {
         NotUsable.Reason.NOT_MEDIA -> getString(R.string.error_not_media)

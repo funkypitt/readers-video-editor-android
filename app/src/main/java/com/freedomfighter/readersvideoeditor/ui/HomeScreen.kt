@@ -27,6 +27,19 @@ fun HomeScreen(activity: MainActivity) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBars)) {
             ScreenTitle(stringResource(R.string.app_name), onBack = null)
             LazyColumn(Modifier.weight(1f).padding(vertical = 4.dp)) {
+                // Work the system or the person stopped: picked up from here, in one tap.
+                projects.firstOrNull { activity.app.stateOf(it) is ProjectState.Stopped }?.let { p ->
+                    val state = activity.app.stateOf(p) as ProjectState.Stopped
+                    item(key = "interrupted") {
+                        TextRow(
+                            stringResource(R.string.interrupted),
+                            secondary = stringResource(R.string.interrupted_hint, p.name, state.percent),
+                            inverted = true,
+                            onClick = { activity.openProject(p.id); activity.startPrepare(p.id, false) },
+                        )
+                        VSpace(8.dp)
+                    }
+                }
                 item {
                     TextRow(
                         stringResource(R.string.open_file), secondary = stringResource(R.string.open_file_hint),

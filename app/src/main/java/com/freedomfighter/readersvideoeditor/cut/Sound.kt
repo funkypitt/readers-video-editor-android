@@ -45,5 +45,20 @@ class PcmFileSound(private val file: File, override val rate: Int = 16_000) : So
         return DoubleArray(n) { sb.get(it) / 32768.0 }
     }
 
+    /** The same samples as floats, the form whisper takes: half the memory of [read]. */
+    fun readFloats(start: Long, count: Int): FloatArray {
+        val a = start.coerceIn(0, frames)
+        val b = (start + count).coerceIn(0, frames)
+        val n = (b - a).toInt()
+        if (n <= 0) return FloatArray(0)
+        val bytes = ByteArray(n * 2)
+        synchronized(raf) {
+            raf.seek(a * 2)
+            raf.readFully(bytes)
+        }
+        val sb = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
+        return FloatArray(n) { sb.get(it) / 32768f }
+    }
+
     override fun close() = raf.close()
 }
