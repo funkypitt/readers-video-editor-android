@@ -79,4 +79,17 @@
     <string name="error_no_speech">В этом файле не услышано ни слова.</string>
     <string name="error_system_stopped">Телефон остановил работу: он разрешает шесть часов в день. Сделанное сохранено; продолжите позже.</string>
     <string name="error_failed">Работа остановлена: %1$s</string>
+    <string name="mode_keep">что оставить</string>
+    <string name="mode_cut">что вырезать</string>
+    <string name="tool_listen">слушать</string>
+    <string name="tool_highlight">отметить</string>
+    <string name="tool_erase">стереть</string>
+    <string name="undo">отменить</string>
+    <string name="redo">вернуть</string>
+    <string name="produce">создать</string>
+    <string name="edit_length">монтаж: %1$s</string>
+    <string name="edit_empty">ничего не отмечено</string>
+    <string name="pick_last">Теперь коснитесь последнего слова фрагмента.</string>
+    <string name="pick_last_erase">Теперь коснитесь последнего слова, которое нужно стереть.</string>
+    <string name="no_words">(без слов, %1$d с)</string>
 </resources>

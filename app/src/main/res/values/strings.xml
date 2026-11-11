@@ -80,4 +80,17 @@
     <string name="error_no_speech">No speech was heard in this file.</string>
     <string name="error_system_stopped">The phone stopped the work: it allows six hours of it a day. What was done is kept; pick it up again later.</string>
     <string name="error_failed">The work stopped: %1$s</string>
+    <string name="mode_keep">what I keep</string>
+    <string name="mode_cut">what I cut</string>
+    <string name="tool_listen">listen</string>
+    <string name="tool_highlight">mark</string>
+    <string name="tool_erase">erase</string>
+    <string name="undo">undo</string>
+    <string name="redo">redo</string>
+    <string name="produce">produce</string>
+    <string name="edit_length">the edit: %1$s</string>
+    <string name="edit_empty">nothing marked</string>
+    <string name="pick_last">Now touch the last word of the passage.</string>
+    <string name="pick_last_erase">Now touch the last word to erase.</string>
+    <string name="no_words">(without words, %1$d s)</string>
 </resources>

@@ -79,4 +79,17 @@
     <string name="error_no_speech">No se ha oído ninguna voz en este archivo.</string>
     <string name="error_system_stopped">El teléfono detuvo el trabajo: permite seis horas al día. Lo hecho se conserva; retómelo más tarde.</string>
     <string name="error_failed">El trabajo se detuvo: %1$s</string>
+    <string name="mode_keep">lo que guardo</string>
+    <string name="mode_cut">lo que corto</string>
+    <string name="tool_listen">escuchar</string>
+    <string name="tool_highlight">marcar</string>
+    <string name="tool_erase">borrar</string>
+    <string name="undo">deshacer</string>
+    <string name="redo">rehacer</string>
+    <string name="produce">producir</string>
+    <string name="edit_length">montaje de %1$s</string>
+    <string name="edit_empty">nada marcado</string>
+    <string name="pick_last">Toque ahora la última palabra del pasaje.</string>
+    <string name="pick_last_erase">Toque ahora la última palabra que borrar.</string>
+    <string name="no_words">(sin palabras, %1$d s)</string>
 </resources>

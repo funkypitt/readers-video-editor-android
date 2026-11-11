@@ -79,4 +79,17 @@
     <string name="error_no_speech">In dieser Datei wurde keine Sprache gehört.</string>
     <string name="error_system_stopped">Das Telefon hat die Arbeit angehalten: Es erlaubt sechs Stunden am Tag. Das Erledigte bleibt; machen Sie später weiter.</string>
     <string name="error_failed">Die Arbeit wurde angehalten: %1$s</string>
+    <string name="mode_keep">was bleibt</string>
+    <string name="mode_cut">was wegfällt</string>
+    <string name="tool_listen">hören</string>
+    <string name="tool_highlight">markieren</string>
+    <string name="tool_erase">löschen</string>
+    <string name="undo">rückgängig</string>
+    <string name="redo">wiederholen</string>
+    <string name="produce">erstellen</string>
+    <string name="edit_length">Schnitt: %1$s</string>
+    <string name="edit_empty">nichts markiert</string>
+    <string name="pick_last">Tippen Sie jetzt auf das letzte Wort der Stelle.</string>
+    <string name="pick_last_erase">Tippen Sie jetzt auf das letzte zu löschende Wort.</string>
+    <string name="no_words">(ohne Worte, %1$d s)</string>
 </resources>

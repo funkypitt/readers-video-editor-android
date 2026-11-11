@@ -1,0 +1,195 @@
+package com.freedomfighter.readersvideoeditor.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.freedomfighter.readersvideoeditor.MainActivity
+import com.freedomfighter.readersvideoeditor.R
+import com.freedomfighter.readersvideoeditor.cut.PcmFileSound
+import com.freedomfighter.readersvideoeditor.data.Project
+import com.freedomfighter.readersvideoeditor.work.Prepare
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+
+/**
+ * The workshop: the page of a transcribed project, the highlighter, and what the edit comes to.
+ * Marking a passage is two touches — its first word, then its last — never a drag: the finger
+ * hides what it aims at, and the page must scroll freely under it.
+ */
+@Composable
+fun WorkshopScreen(activity: MainActivity, p: Project) {
+    val ws by produceState<Workshop?>(null, p.id) {
+        value = withContext(Dispatchers.IO) {
+            val pcm = activity.app.projects.file(p.id, Prepare.SOUND)
+            Workshop.open(activity.app.projects.file(p.id, Prepare.TOKENS), activity.app.projects.file(p.id, "selection.json"),
+                pcm.length() / 2 / 16_000.0)
+        }
+    }
+    Page {
+        val w = ws
+        if (w == null) {
+            Column(Modifier.fillMaxSize()) { ScreenTitle(p.name, onBack = { activity.nav.back() }) }
+        } else Workshop(activity, p, w)
+    }
+}
+
+@Composable
+private fun Workshop(activity: MainActivity, p: Project, ws: Workshop) {
+    val list = rememberLazyListState()
+    var menu by remember { mutableStateOf("") }
+
+    // The sound stays open while the page is: the edit's length is worked out on it after each change.
+    val sound = remember(p.id) { runCatching { PcmFileSound(activity.app.projects.file(p.id, Prepare.SOUND)) }.getOrNull() }
+    DisposableEffect(sound) { onDispose { sound?.close() } }
+    LaunchedEffect(ws.version, ws.mode, ws.fade) {
+        ws.cuts = null
+        delay(150)
+        ws.cuts = withContext(Dispatchers.Default) { ws.computeCuts(sound) }
+    }
+    // Written a moment after the last change, not at every touch.
+    LaunchedEffect(ws.version, ws.mode, ws.fade, ws.imageFade, ws.square) {
+        delay(300)
+        withContext(Dispatchers.IO) { runCatching { ws.save() } }
+    }
+    BackHandler(enabled = ws.anchor != null) { ws.anchor = null }
+
+    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBars)) {
+        ScreenTitle(p.name, onBack = { activity.nav.back() }, trailing = "⋯", onTrailing = { menu = "more" })
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            val wide = maxWidth > maxHeight
+            val side = maxWidth * 0.42f
+            if (wide) {
+                // Landscape: the controls in a column on the left, the page on the right.
+                Row(Modifier.fillMaxSize()) {
+                    Column(Modifier.width(side).fillMaxHeight().verticalScroll(rememberScrollState())) {
+                        Toolbar(ws, onProduce = { })
+                    }
+                    PageView(ws, list, playing = -1, modifier = Modifier.weight(1f).fillMaxHeight(), onWord = { ws.touch(it) }, onTime = { })
+                }
+            } else {
+                Column(Modifier.fillMaxSize()) {
+                    PageView(ws, list, playing = -1, modifier = Modifier.weight(1f), onWord = { ws.touch(it) }, onTime = { })
+                    Toolbar(ws, onProduce = { })
+                }
+            }
+        }
+    }
+    when (menu) {
+        "more" -> TextMenu(p.name, listOf(
+            MenuItem(stringResource(R.string.delete_project)) { menu = "delete" },
+        ), onDismiss = { menu = "" })
+        "delete" -> TextMenu(stringResource(R.string.delete_project_title), listOf(
+            MenuItem(stringResource(R.string.delete), stringResource(if (p.sourceCopied) R.string.delete_project_copied else R.string.delete_keeps_original)) {
+                activity.deleteProject(p.id)
+            }), onDismiss = { menu = "" })
+    }
+}
+
+/**
+ * Always at the foot of the page: what the highlighter marks, the three tools, undo and redo,
+ * and the button that produces the edit, with its length.
+ */
+@Composable
+private fun Toolbar(ws: Workshop, onProduce: () -> Unit) {
+    val colors = LocalColors.current
+    Column(Modifier.fillMaxWidth().background(colors.bg).padding(horizontal = if (colors.tiles) 6.dp else 0.dp, vertical = 2.dp)) {
+        Rule()
+        if (ws.anchor != null) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Small(stringResource(if (ws.tool == Tool.ERASE) R.string.pick_last_erase else R.string.pick_last),
+                    Modifier.weight(1f).padding(horizontal = rowPadH, vertical = 10.dp), color = colors.fg, maxLines = 2)
+                Seg(stringResource(R.string.action_cancel), active = false, modifier = Modifier.weight(0.4f)) { ws.anchor = null }
+            }
+        } else {
+            Row(Modifier.fillMaxWidth()) {
+                Seg(stringResource(R.string.mode_keep), ws.mode == Mode.KEEP, Modifier.weight(1f)) { ws.mode = Mode.KEEP }
+                Seg(stringResource(R.string.mode_cut), ws.mode == Mode.CUT, Modifier.weight(1f)) { ws.mode = Mode.CUT }
+            }
+        }
+        Row(Modifier.fillMaxWidth()) {
+            Seg(stringResource(R.string.tool_listen), ws.tool == Tool.LISTEN, Modifier.weight(1f)) { ws.anchor = null; ws.tool = Tool.LISTEN }
+            Seg(stringResource(R.string.tool_highlight), ws.tool == Tool.HIGHLIGHT, Modifier.weight(1f)) { ws.anchor = null; ws.tool = Tool.HIGHLIGHT }
+            Seg(stringResource(R.string.tool_erase), ws.tool == Tool.ERASE, Modifier.weight(1f)) { ws.anchor = null; ws.tool = Tool.ERASE }
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Seg(stringResource(R.string.undo), false, Modifier.weight(1f), enabled = ws.canUndo) { ws.undo() }
+            Seg(stringResource(R.string.redo), false, Modifier.weight(1f), enabled = ws.canRedo) { ws.redo() }
+            val cuts = ws.cuts
+            val length = cuts?.sumOf { it.f - it.d } ?: -1.0
+            Seg(
+                stringResource(R.string.produce), active = !cuts.isNullOrEmpty(), modifier = Modifier.weight(1.6f),
+                enabled = !cuts.isNullOrEmpty(),
+                secondary = when {
+                    cuts == null -> "…"
+                    cuts.isEmpty() -> stringResource(R.string.edit_empty)
+                    else -> stringResource(R.string.edit_length, clock((length * 1000).toLong()))
+                },
+                onClick = onProduce,
+            )
+        }
+    }
+}
+
+/**
+ * A button of the toolbar: a word, centred, filled when it is the one in use. Dimmed when it can
+ * do nothing (undo with nothing to undo): a button that does nothing says so.
+ */
+@Composable
+fun Seg(
+    label: String, active: Boolean, modifier: Modifier = Modifier, enabled: Boolean = true,
+    secondary: String? = null, onClick: () -> Unit,
+) {
+    val colors = LocalColors.current
+    val typo = LocalTypo.current
+    val bg = when { active -> colors.accent; colors.tiles -> colors.tile; else -> colors.bg }
+    val fg = if (active) colors.onAccent else colors.fg
+    Box(
+        modifier
+            .padding(if (colors.tiles) 3.dp else 0.dp)
+            .heightIn(min = 54.dp)
+            .clip(RoundedCornerShape(if (colors.tiles) 14.dp else 0.dp))
+            .background(bg)
+            .alpha(if (enabled) 1f else 0.35f)
+            .noRippleClickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 6.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            T(label, size = typo.small * 1.2f, color = fg, align = TextAlign.Center, maxLines = 1)
+            if (secondary != null) T(secondary, size = typo.small * 0.95f, color = fg.copy(alpha = 0.7f), align = TextAlign.Center, maxLines = 1)
+        }
+    }
+}

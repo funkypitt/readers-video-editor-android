@@ -79,4 +79,17 @@
     <string name="error_no_speech">Não foi ouvida nenhuma fala neste ficheiro.</string>
     <string name="error_system_stopped">O telefone parou o trabalho: permite seis horas por dia. O que foi feito fica guardado; retome mais tarde.</string>
     <string name="error_failed">O trabalho parou: %1$s</string>
+    <string name="mode_keep">o que fica</string>
+    <string name="mode_cut">o que corto</string>
+    <string name="tool_listen">ouvir</string>
+    <string name="tool_highlight">marcar</string>
+    <string name="tool_erase">apagar</string>
+    <string name="undo">desfazer</string>
+    <string name="redo">refazer</string>
+    <string name="produce">produzir</string>
+    <string name="edit_length">montagem de %1$s</string>
+    <string name="edit_empty">nada marcado</string>
+    <string name="pick_last">Toque agora na última palavra da passagem.</string>
+    <string name="pick_last_erase">Toque agora na última palavra a apagar.</string>
+    <string name="no_words">(sem palavras, %1$d s)</string>
 </resources>

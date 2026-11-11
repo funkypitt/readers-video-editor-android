@@ -37,6 +37,8 @@ import com.freedomfighter.readersvideoeditor.ui.Page
 import com.freedomfighter.readersvideoeditor.ui.ReaderTheme
 import com.freedomfighter.readersvideoeditor.ui.Screen
 import com.freedomfighter.readersvideoeditor.ui.SetupScreen
+import com.freedomfighter.readersvideoeditor.ui.WorkshopScreen
+import com.freedomfighter.readersvideoeditor.data.Stage
 import com.freedomfighter.readersvideoeditor.ui.Small
 import com.freedomfighter.readersvideoeditor.ui.T
 import com.freedomfighter.readersvideoeditor.ui.TextRow
@@ -104,7 +106,11 @@ class MainActivity : ComponentActivity() {
             is Screen.Project -> {
                 val projects by app.projects.all.collectAsState()
                 val p = projects.firstOrNull { it.id == s.id }
-                if (p == null) LaunchedEffect(s) { nav.back() } else SetupScreen(this, p)
+                when {
+                    p == null -> LaunchedEffect(s) { nav.back() }
+                    p.stage == Stage.READY -> WorkshopScreen(this, p)
+                    else -> SetupScreen(this, p)
+                }
             }
             is Screen.Settings -> HomeScreen(this)
         }

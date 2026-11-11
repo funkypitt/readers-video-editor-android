@@ -79,4 +79,17 @@
     <string name="error_no_speech">Aucune parole n\'a été entendue dans ce fichier.</string>
     <string name="error_system_stopped">Le téléphone a arrêté le travail : il en permet six heures par jour. Ce qui est fait est gardé ; reprenez plus tard.</string>
     <string name="error_failed">Le travail s\'est arrêté : %1$s</string>
+    <string name="mode_keep">ce que je garde</string>
+    <string name="mode_cut">ce que je coupe</string>
+    <string name="tool_listen">écouter</string>
+    <string name="tool_highlight">surligner</string>
+    <string name="tool_erase">effacer</string>
+    <string name="undo">annuler</string>
+    <string name="redo">rétablir</string>
+    <string name="produce">produire</string>
+    <string name="edit_length">montage de %1$s</string>
+    <string name="edit_empty">rien de surligné</string>
+    <string name="pick_last">Touchez maintenant le dernier mot du passage.</string>
+    <string name="pick_last_erase">Touchez maintenant le dernier mot à effacer.</string>
+    <string name="no_words">(sans paroles, %1$d s)</string>
 </resources>
