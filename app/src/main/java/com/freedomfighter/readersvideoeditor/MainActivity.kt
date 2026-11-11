@@ -1,24 +1,80 @@
 package com.freedomfighter.readersvideoeditor
 
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
+import androidx.lifecycle.lifecycleScope
+import com.freedomfighter.readersvideoeditor.data.NotUsable
+import com.freedomfighter.readersvideoeditor.ui.Busy
 import com.freedomfighter.readersvideoeditor.ui.HomeScreen
 import com.freedomfighter.readersvideoeditor.ui.LocalColors
+import com.freedomfighter.readersvideoeditor.ui.Nav
+import com.freedomfighter.readersvideoeditor.ui.Notice
+import com.freedomfighter.readersvideoeditor.ui.Page
 import com.freedomfighter.readersvideoeditor.ui.ReaderTheme
+import com.freedomfighter.readersvideoeditor.ui.Screen
+import com.freedomfighter.readersvideoeditor.ui.SetupScreen
+import com.freedomfighter.readersvideoeditor.ui.Small
+import com.freedomfighter.readersvideoeditor.ui.T
+import com.freedomfighter.readersvideoeditor.ui.TextRow
+import com.freedomfighter.readersvideoeditor.ui.rowPadH
+import com.freedomfighter.readersvideoeditor.ui.sizeText
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicBoolean
 
 class MainActivity : ComponentActivity() {
     val app get() = application as App
+    val nav = Nav()
+
+    /** A line at the foot of the screen; a tap dismisses it. */
+    var notice by mutableStateOf("")
+    /** Something long the screen waits for (copying a shared file). */
+    var busy by mutableStateOf<Busy?>(null)
+
+    private var relinking: String? = null
+
+    private val picker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) openPicked(uri)
+    }
+    private val relinker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val id = relinking ?: return@registerForActivityResult
+        relinking = null
+        if (uri == null) return@registerForActivityResult
+        lifecycleScope.launch {
+            val ok = withContext(Dispatchers.IO) { app.projects.relink(id, uri) }
+            if (!ok) notice = getString(R.string.source_other)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        if (savedInstanceState == null) handle(intent)
         setContent {
             val settings by app.prefs.settings.collectAsState()
             ReaderTheme(settings) {
@@ -31,8 +87,110 @@ class MainActivity : ComponentActivity() {
                         isAppearanceLightNavigationBars = !colors.isDark
                     }
                 }
-                HomeScreen(this)
+                BackHandler(enabled = nav.stack.size > 1) { nav.back() }
+                Screens()
+                busy?.let { BusyOverlay(it) }
+                Notice(notice) { notice = "" }
             }
         }
+    }
+
+    @Composable
+    private fun Screens() {
+        when (val s = nav.current) {
+            is Screen.Home -> HomeScreen(this)
+            is Screen.Project -> {
+                val projects by app.projects.all.collectAsState()
+                val p = projects.firstOrNull { it.id == s.id }
+                if (p == null) LaunchedEffect(s) { nav.back() } else SetupScreen(this, p)
+            }
+            is Screen.Settings -> HomeScreen(this)
+        }
+    }
+
+    @Composable
+    private fun BusyOverlay(b: Busy) {
+        val colors = LocalColors.current
+        BackHandler { b.onStop?.invoke() }
+        Box(Modifier.fillMaxSize().background(colors.bg.copy(alpha = 0.85f)), contentAlignment = Alignment.Center) {
+            Column(Modifier.fillMaxWidth()) {
+                T(if (b.percent >= 0) b.label.format(b.percent) else b.label, Modifier.padding(horizontal = rowPadH, vertical = 16.dp))
+                b.onStop?.let { stop -> TextRow(getString(R.string.stop), onClick = stop) }
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handle(intent)
+    }
+
+    /** A file handed over by another app: shared, or « open with ». */
+    private fun handle(intent: Intent?) {
+        val uri: Uri? = when (intent?.action) {
+            Intent.ACTION_SEND -> if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+                                  else @Suppress("DEPRECATION") intent.getParcelableExtra(Intent.EXTRA_STREAM)
+            Intent.ACTION_VIEW -> intent.data
+            else -> null
+        }
+        if (uri != null) openShared(uri)
+    }
+
+    fun pickFile() = runCatching { picker.launch(arrayOf("video/*", "audio/*")) }
+
+    fun relink(id: String) {
+        relinking = id
+        runCatching { relinker.launch(arrayOf("video/*", "audio/*")) }
+    }
+
+    fun openProject(id: String) {
+        app.projects.touch(id)
+        nav.go(Screen.Project(id))
+    }
+
+    private fun openPicked(uri: Uri) {
+        val b = Busy(getString(R.string.opening), null)
+        busy = b
+        lifecycleScope.launch {
+            try {
+                val p = withContext(Dispatchers.IO) { app.projects.fromPicked(uri) }
+                nav.home(); nav.go(Screen.Project(p.id))
+            } catch (e: Exception) {
+                notice = why(e)
+            } finally { busy = null }
+        }
+    }
+
+    private fun openShared(uri: Uri) {
+        val stop = AtomicBoolean(false)
+        val b = Busy(getString(R.string.copying), onStop = { stop.set(true) })
+        b.percent = 0
+        busy = b
+        lifecycleScope.launch {
+            try {
+                val p = withContext(Dispatchers.IO) {
+                    app.projects.fromShared(uri, { pc -> lifecycleScope.launch { b.percent = pc } }, { stop.get() })
+                }
+                if (p != null) { nav.home(); nav.go(Screen.Project(p.id)) }
+            } catch (e: Exception) {
+                notice = why(e)
+            } finally { busy = null }
+        }
+    }
+
+    fun deleteProject(id: String) {
+        app.projects.delete(id)
+        nav.home()
+    }
+
+    /** J3 starts the preparation (extraction + transcription) here. */
+    fun startPrepare(id: String) = Unit
+
+    private fun why(e: Exception): String = when ((e as? NotUsable)?.reason) {
+        NotUsable.Reason.NOT_MEDIA -> getString(R.string.error_not_media)
+        NotUsable.Reason.NO_SOUND -> getString(R.string.error_no_sound)
+        NotUsable.Reason.NO_SPACE -> getString(R.string.error_no_space, sizeText(this, (e as NotUsable).bytes))
+        NotUsable.Reason.NOT_READABLE -> getString(R.string.error_not_readable)
+        null -> getString(R.string.error_not_readable)
     }
 }

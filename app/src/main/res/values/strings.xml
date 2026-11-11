@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Written by tools/strings.py: edit the table there, not this file. -->
 <resources>
     <string name="app_name" translatable="false">Reader\'s Video Editor</string>
     <string name="share_target">Edit with Reader\'s Video Editor</string>
-    <string name="open_file">open a video or a recording</string>
     <string name="action_ok">ok</string>
     <string name="action_cancel">cancel</string>
     <string name="today">today</string>
@@ -18,4 +18,44 @@
     <string name="theme_militante">activist</string>
     <string name="theme_torride">sultry</string>
     <string name="theme_nature">nature</string>
+    <string name="open_file">open a video</string>
+    <string name="open_file_hint">or a sound recording</string>
+    <string name="resume_header">pick up again</string>
+    <string name="settings">settings</string>
+    <string name="state_new">not transcribed yet</string>
+    <string name="state_working">transcribing, %1$d %%</string>
+    <string name="state_waiting">waiting</string>
+    <string name="state_stopped">stopped at %1$d %%</string>
+    <string name="state_ready">ready</string>
+    <string name="kind_video">video</string>
+    <string name="kind_sound">sound</string>
+    <string name="spoken_language">spoken language: %1$s</string>
+    <string name="language_detect">to be detected</string>
+    <string name="spoken_language_title">Which language is spoken?</string>
+    <string name="quality">quality: %1$s</string>
+    <string name="quality_title">Transcription quality</string>
+    <string name="quality_normal">normal</string>
+    <string name="quality_high">high</string>
+    <string name="quality_download">%1$s to download, once</string>
+    <string name="quality_present">already on the phone</string>
+    <string name="quality_high_slow">4× slower</string>
+    <string name="quality_high_memory">needs 6 GB of memory</string>
+    <string name="transcribe">transcribe</string>
+    <string name="delete_project">delete this project</string>
+    <string name="delete_project_title">Delete this project?</string>
+    <string name="delete_project_copied">its copy of the file goes with it</string>
+    <string name="delete">delete</string>
+    <string name="source_missing">the original file is no longer there</string>
+    <string name="source_find">find it again</string>
+    <string name="source_other">This is not the same file: its length is different.</string>
+    <string name="error_not_media">This file cannot be read as a video or a sound recording.</string>
+    <string name="error_no_sound">This file has no sound, so there is nothing to transcribe.</string>
+    <string name="error_not_readable">This file could not be opened.</string>
+    <string name="error_no_space">Not enough room on the phone: %1$s are needed.</string>
+    <string name="copying">copying the file… %1$d %%</string>
+    <string name="opening">opening the file…</string>
+    <string name="stop">stop</string>
+    <string name="size_mb">%1$d MB</string>
+    <string name="size_gb">%1$.1f GB</string>
+    <string name="delete_keeps_original">the original file stays where it is</string>
 </resources>

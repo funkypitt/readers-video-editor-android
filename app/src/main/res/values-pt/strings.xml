@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Written by tools/strings.py: edit the table there, not this file. -->
 <resources>
     <string name="share_target">Editar com Reader\'s Video Editor</string>
-    <string name="open_file">abrir um vídeo ou uma gravação</string>
     <string name="action_ok">ok</string>
     <string name="action_cancel">cancelar</string>
     <string name="today">hoje</string>
@@ -17,4 +17,44 @@
     <string name="theme_militante">militante</string>
     <string name="theme_torride">tórrido</string>
     <string name="theme_nature">natureza</string>
+    <string name="open_file">abrir um vídeo</string>
+    <string name="open_file_hint">ou uma gravação de som</string>
+    <string name="resume_header">retomar</string>
+    <string name="settings">definições</string>
+    <string name="state_new">ainda não transcrito</string>
+    <string name="state_working">a transcrever, %1$d %%</string>
+    <string name="state_waiting">em espera</string>
+    <string name="state_stopped">parado a %1$d %%</string>
+    <string name="state_ready">pronto</string>
+    <string name="kind_video">vídeo</string>
+    <string name="kind_sound">som</string>
+    <string name="spoken_language">língua falada: %1$s</string>
+    <string name="language_detect">detetar</string>
+    <string name="spoken_language_title">Que língua é falada?</string>
+    <string name="quality">qualidade: %1$s</string>
+    <string name="quality_title">Qualidade da transcrição</string>
+    <string name="quality_normal">normal</string>
+    <string name="quality_high">alta</string>
+    <string name="quality_download">%1$s a transferir, uma vez</string>
+    <string name="quality_present">já no telefone</string>
+    <string name="quality_high_slow">4× mais lenta</string>
+    <string name="quality_high_memory">precisa de 6 GB de memória</string>
+    <string name="transcribe">transcrever</string>
+    <string name="delete_project">eliminar este projeto</string>
+    <string name="delete_project_title">Eliminar este projeto?</string>
+    <string name="delete_project_copied">a sua cópia do ficheiro vai com ele</string>
+    <string name="delete">eliminar</string>
+    <string name="source_missing">o ficheiro original já não está lá</string>
+    <string name="source_find">voltar a encontrá-lo</string>
+    <string name="source_other">Não é o mesmo ficheiro: a duração é diferente.</string>
+    <string name="error_not_media">Este ficheiro não pode ser lido como vídeo ou gravação.</string>
+    <string name="error_no_sound">Este ficheiro não tem som: não há nada para transcrever.</string>
+    <string name="error_not_readable">Não foi possível abrir este ficheiro.</string>
+    <string name="error_no_space">Não há espaço suficiente no telefone: são precisos %1$s.</string>
+    <string name="copying">a copiar o ficheiro… %1$d %%</string>
+    <string name="opening">a abrir o ficheiro…</string>
+    <string name="stop">parar</string>
+    <string name="size_mb">%1$d MB</string>
+    <string name="size_gb">%1$.1f GB</string>
+    <string name="delete_keeps_original">o ficheiro original fica onde está</string>
 </resources>

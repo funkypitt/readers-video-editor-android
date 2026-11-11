@@ -6,24 +6,65 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.freedomfighter.readersvideoeditor.MainActivity
 import com.freedomfighter.readersvideoeditor.R
+import com.freedomfighter.readersvideoeditor.data.Project
 
 /** The first screen: open a file, pick up a project where it was left. */
 @Composable
 fun HomeScreen(activity: MainActivity) {
+    val projects by activity.app.projects.all.collectAsState()
     Page {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBars)) {
             ScreenTitle(stringResource(R.string.app_name), onBack = null)
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 4.dp)) {
-                TextRow(stringResource(R.string.open_file), onClick = { })
+            LazyColumn(Modifier.weight(1f).padding(vertical = 4.dp)) {
+                item {
+                    TextRow(
+                        stringResource(R.string.open_file), secondary = stringResource(R.string.open_file_hint),
+                        onClick = { activity.pickFile() },
+                    )
+                }
+                if (projects.isNotEmpty()) {
+                    item { Small(stringResource(R.string.resume_header), Modifier.padding(horizontal = rowPadH).padding(top = 22.dp, bottom = 4.dp)) }
+                    items(projects, key = { it.id }) { p ->
+                        TextRow(p.name, secondary = projectLine(activity, p), onClick = { activity.openProject(p.id) })
+                    }
+                }
+                item { VSpace(16.dp) }
+                item { TextRow(stringResource(R.string.settings), size = LocalTypo.current.title, onClick = { activity.nav.go(Screen.Settings) }) }
             }
         }
     }
+}
+
+/** Under a project's name: its length, and where its preparation stands. */
+@Composable
+fun projectLine(activity: MainActivity, p: Project): String {
+    val ctx = LocalContext.current
+    val state = activity.app.stateOf(p)
+    return clock(p.durationMs) + " · " + when (state) {
+        is ProjectState.Ready -> ctx.getString(R.string.state_ready)
+        is ProjectState.Working -> ctx.getString(R.string.state_working, state.percent)
+        is ProjectState.Waiting -> ctx.getString(R.string.state_waiting)
+        is ProjectState.Stopped -> ctx.getString(R.string.state_stopped, state.percent)
+        is ProjectState.New -> ctx.getString(R.string.state_new)
+    }
+}
+
+/** What a project's row says about it. */
+sealed interface ProjectState {
+    data object New : ProjectState
+    data object Waiting : ProjectState
+    data class Working(val percent: Int) : ProjectState
+    data class Stopped(val percent: Int) : ProjectState
+    data object Ready : ProjectState
 }
