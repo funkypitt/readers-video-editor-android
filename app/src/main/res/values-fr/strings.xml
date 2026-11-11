@@ -92,4 +92,8 @@
     <string name="pick_last">Touchez maintenant le dernier mot du passage.</string>
     <string name="pick_last_erase">Touchez maintenant le dernier mot à effacer.</string>
     <string name="no_words">(sans paroles, %1$d s)</string>
+    <string name="back_5">−5 s</string>
+    <string name="forward_10">+10 s</string>
+    <string name="listen_edit">écouter le montage</string>
+    <string name="stop_edit">arrêter l\'écoute</string>
 </resources>

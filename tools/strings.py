@@ -737,6 +737,38 @@ T = {
         "pt": '(sem palavras, %1$d s)',
         "ru": '(без слов, %1$d с)',
     },
+    "back_5": {
+        "en": '−5 s',
+        "fr": '−5 s',
+        "de": '−5 s',
+        "es": '−5 s',
+        "pt": '−5 s',
+        "ru": '−5 с',
+    },
+    "forward_10": {
+        "en": '+10 s',
+        "fr": '+10 s',
+        "de": '+10 s',
+        "es": '+10 s',
+        "pt": '+10 s',
+        "ru": '+10 с',
+    },
+    "listen_edit": {
+        "en": 'listen to the edit',
+        "fr": 'écouter le montage',
+        "de": 'Schnitt anhören',
+        "es": 'escuchar el montaje',
+        "pt": 'ouvir a montagem',
+        "ru": 'прослушать монтаж',
+    },
+    "stop_edit": {
+        "en": 'stop listening',
+        "fr": "arrêter l'écoute",
+        "de": 'Anhören beenden',
+        "es": 'dejar de escuchar',
+        "pt": 'parar de ouvir',
+        "ru": 'остановить прослушивание',
+    },
 }
 
 

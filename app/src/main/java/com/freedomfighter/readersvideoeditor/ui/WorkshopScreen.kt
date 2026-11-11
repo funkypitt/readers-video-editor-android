@@ -1,5 +1,7 @@
 package com.freedomfighter.readersvideoeditor.ui
 
+import android.net.Uri
+import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -18,6 +20,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.Lifecycle
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -86,22 +92,55 @@ private fun Workshop(activity: MainActivity, p: Project, ws: Workshop) {
     }
     BackHandler(enabled = ws.anchor != null) { ws.anchor = null }
 
+    // The source, played under the page; paused when the app goes to the background.
+    val ctx = LocalContext.current
+    val playback = remember(p.sourceUri) { Playback(ctx, Uri.parse(p.sourceUri)) }
+    DisposableEffect(playback) { onDispose { playback.release() } }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle, playback) {
+        val obs = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_STOP) { playback.stopEdit(); playback.exo.pause() } }
+        lifecycle.addObserver(obs); onDispose { lifecycle.removeObserver(obs) }
+    }
+    LaunchedEffect(playback) { while (true) { playback.tick(); delay(40) } }
+    val heard = if (playback.playing || playback.positionMs > 0) Playback.tokenAt(ws.tokens, playback.positionMs) else -1
+
+    // The page follows the word being heard, unless the person scrolled it in the last three seconds.
+    var lastTouch by remember { mutableLongStateOf(0L) }
+    var following by remember { mutableStateOf(false) }
+    LaunchedEffect(list.isScrollInProgress) { if (list.isScrollInProgress && !following) lastTouch = SystemClock.uptimeMillis() }
+    val heardParagraph = if (heard >= 0) ws.paragraphs.indexOfLast { it <= heard } else -1
+    LaunchedEffect(heardParagraph, playback.playing) {
+        if (heardParagraph < 0 || !playback.playing || SystemClock.uptimeMillis() - lastTouch < 3_000) return@LaunchedEffect
+        val visible = list.layoutInfo.visibleItemsInfo
+        val shown = visible.any { it.index == heardParagraph } && visible.lastOrNull()?.index != heardParagraph
+        if (!shown) { following = true; runCatching { list.animateScrollToItem(heardParagraph) }; following = false }
+    }
+    val onWord: (Int) -> Unit = { i -> if (ws.tool == Tool.LISTEN) playback.playFrom(ws.tokens[i].start) else ws.touch(i) }
+    val onTime: (Int) -> Unit = { i -> playback.playFrom(ws.tokens[i].start) }
+    val playEdit: () -> Unit = { ws.cuts?.takeIf { it.isNotEmpty() }?.let { playback.playEdit(it) } }
+
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBars)) {
         ScreenTitle(p.name, onBack = { activity.nav.back() }, trailing = "⋯", onTrailing = { menu = "more" })
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val wide = maxWidth > maxHeight
             val side = maxWidth * 0.42f
+            val tall = maxHeight
             if (wide) {
-                // Landscape: the controls in a column on the left, the page on the right.
+                // Landscape: the picture and the controls in a column on the left, the page on the right.
                 Row(Modifier.fillMaxSize()) {
                     Column(Modifier.width(side).fillMaxHeight().verticalScroll(rememberScrollState())) {
+                        if (p.hasVideo) Picture(playback, p.width, p.height, maxHeight = tall * 0.45f)
+                        PlayerControls(playback, !ws.cuts.isNullOrEmpty(), playEdit)
                         Toolbar(ws, onProduce = { })
                     }
-                    PageView(ws, list, playing = -1, modifier = Modifier.weight(1f).fillMaxHeight(), onWord = { ws.touch(it) }, onTime = { })
+                    PageView(ws, list, playing = heard, modifier = Modifier.weight(1f).fillMaxHeight(), onWord = onWord, onTime = onTime)
                 }
             } else {
                 Column(Modifier.fillMaxSize()) {
-                    PageView(ws, list, playing = -1, modifier = Modifier.weight(1f), onWord = { ws.touch(it) }, onTime = { })
+                    if (p.hasVideo) Picture(playback, p.width, p.height, maxHeight = tall * 0.26f)
+                    PlayerControls(playback, !ws.cuts.isNullOrEmpty(), playEdit)
+                    Rule()
+                    PageView(ws, list, playing = heard, modifier = Modifier.weight(1f), onWord = onWord, onTime = onTime)
                     Toolbar(ws, onProduce = { })
                 }
             }

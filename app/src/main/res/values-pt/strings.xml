@@ -92,4 +92,8 @@
     <string name="pick_last">Toque agora na última palavra da passagem.</string>
     <string name="pick_last_erase">Toque agora na última palavra a apagar.</string>
     <string name="no_words">(sem palavras, %1$d s)</string>
+    <string name="back_5">−5 s</string>
+    <string name="forward_10">+10 s</string>
+    <string name="listen_edit">ouvir a montagem</string>
+    <string name="stop_edit">parar de ouvir</string>
 </resources>

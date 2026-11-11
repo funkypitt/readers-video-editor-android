@@ -92,4 +92,8 @@
     <string name="pick_last">Toque ahora la última palabra del pasaje.</string>
     <string name="pick_last_erase">Toque ahora la última palabra que borrar.</string>
     <string name="no_words">(sin palabras, %1$d s)</string>
+    <string name="back_5">−5 s</string>
+    <string name="forward_10">+10 s</string>
+    <string name="listen_edit">escuchar el montaje</string>
+    <string name="stop_edit">dejar de escuchar</string>
 </resources>

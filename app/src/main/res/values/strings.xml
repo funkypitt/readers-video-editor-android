@@ -93,4 +93,8 @@
     <string name="pick_last">Now touch the last word of the passage.</string>
     <string name="pick_last_erase">Now touch the last word to erase.</string>
     <string name="no_words">(without words, %1$d s)</string>
+    <string name="back_5">−5 s</string>
+    <string name="forward_10">+10 s</string>
+    <string name="listen_edit">listen to the edit</string>
+    <string name="stop_edit">stop listening</string>
 </resources>

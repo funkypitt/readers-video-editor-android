@@ -92,4 +92,8 @@
     <string name="pick_last">Tippen Sie jetzt auf das letzte Wort der Stelle.</string>
     <string name="pick_last_erase">Tippen Sie jetzt auf das letzte zu löschende Wort.</string>
     <string name="no_words">(ohne Worte, %1$d s)</string>
+    <string name="back_5">−5 s</string>
+    <string name="forward_10">+10 s</string>
+    <string name="listen_edit">Schnitt anhören</string>
+    <string name="stop_edit">Anhören beenden</string>
 </resources>
