@@ -30,7 +30,7 @@
     <string name="kind_video">video</string>
     <string name="kind_sound">sound</string>
     <string name="spoken_language">spoken language: %1$s</string>
-    <string name="language_detect">to be detected</string>
+    <string name="language_detect">recognised automatically</string>
     <string name="spoken_language_title">Which language is spoken?</string>
     <string name="quality">quality: %1$s</string>
     <string name="quality_title">Transcription quality</string>
@@ -69,6 +69,10 @@
     <string name="leave_note">You can leave the app: the work goes on, and picks up where it was if it is interrupted.</string>
     <string name="resume">pick up again</string>
     <string name="retry">try again</string>
+    <string name="transcribe_lang">transcribe · language: %1$s</string>
+    <string name="transcribe_fetch_lang">download the model and transcribe · language: %1$s</string>
+    <string name="language_doubt">Language heard: %1$s. Language chosen: %2$s.</string>
+    <string name="phase_language">listening for the language spoken…</string>
     <string name="transcribe_fetch">download the model and transcribe</string>
     <string name="interrupted">pick up the transcription</string>
     <string name="interrupted_hint">%1$s · stopped at %2$d %%</string>
@@ -166,7 +170,6 @@
     <string name="align_center">centred</string>
     <string name="haptics_row">vibration: %1$s</string>
     <string name="new_projects_header">new projects</string>
-    <string name="default_language_row">spoken language: %1$s</string>
     <string name="default_quality_row">quality: %1$s</string>
     <string name="models_header">transcription models on the phone</string>
     <string name="models_none">None yet: one is downloaded the first time you transcribe.</string>

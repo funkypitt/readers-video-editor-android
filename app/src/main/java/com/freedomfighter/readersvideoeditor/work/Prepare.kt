@@ -3,6 +3,7 @@ package com.freedomfighter.readersvideoeditor.work
 import android.content.Context
 import android.net.Uri
 import com.freedomfighter.readers.speech.audio.Decoder
+import com.freedomfighter.readers.speech.whisper.Language
 import com.freedomfighter.readers.speech.whisper.Models
 import com.freedomfighter.readers.speech.whisper.Paragraphs
 import com.freedomfighter.readers.speech.whisper.Prompts
@@ -28,8 +29,9 @@ import java.io.File
 import java.io.FileOutputStream
 
 /** Work refused before it starts, or stopped, for a reason the screen says in words. */
-class Refused(val reason: Reason, val bytes: Long = 0) : Exception(reason.name) {
-    enum class Reason { NO_MODEL, NO_NETWORK, NO_MEMORY, NO_SPACE, SOURCE_GONE, NO_SPEECH }
+class Refused(val reason: Reason, val bytes: Long = 0, val detail: String = "") : Exception(reason.name) {
+    /** LANGUAGE: the recording sounds plainly like [detail], not the language chosen; the person decides. */
+    enum class Reason { NO_MODEL, NO_NETWORK, NO_MEMORY, NO_SPACE, SOURCE_GONE, NO_SPEECH, LANGUAGE }
 }
 
 /**
@@ -140,6 +142,25 @@ class Prepare(
         handle.use {
             PcmFileSound(pcm).use { sound ->
                 WhisperSession(handle.path, Vad.modelPath(ctx), Voices.load(ctx)).use { session ->
+                    // Before the first piece: which language is spoken, from several passages of
+                    // speech — to tell whisper, or to check the one chosen by hand.
+                    if (todo.first() == 0 && p.heardLanguage.isBlank() && !(p.language.isNotBlank() && p.languageSure)) {
+                        onProgress(Live.LANGUAGE, 0)
+                        val began = System.currentTimeMillis()
+                        val heard = Language.detect(session, bounds.last(), { at, n -> sound.readFloats(at, n) }) { pc ->
+                            onProgress(Live.LANGUAGE, pc)
+                        }
+                        android.util.Log.i("Prepare", "language heard: ${heard?.language} " +
+                            "${heard?.probs?.entries?.sortedByDescending { it.value }?.take(3)} over ${heard?.passages} passages, " +
+                            "${System.currentTimeMillis() - began} ms; chosen '${p.language}'")
+                        if (cancelled()) return false
+                        if (p.language.isBlank()) {
+                            if (heard != null) { language = heard.language; projects.update(id) { it.copy(heardLanguage = heard.language) } }
+                        } else {
+                            Language.suggest(p.language, heard)?.let { throw Refused(Refused.Reason.LANGUAGE, detail = it) }
+                        }
+                        onProgress(Live.TRANSCRIBE, 0)
+                    }
                     for (k in todo) {
                         if (cancelled()) return false
                         val a = bounds[k]
@@ -152,7 +173,8 @@ class Prepare(
                             onProgress(Live.TRANSCRIBE, ((a + (b - a) * pc / 100.0) * 100 / total).toInt().coerceIn(0, 99))
                         } ?: return false
                         if (cancelled()) return false
-                        // The language heard in the first piece holds for the rest, as on the desktop.
+                        // Detection heard nothing it could name: the language whisper finds in the
+                        // first piece holds for the rest, as on the desktop.
                         if (language == null) {
                             val heard = runCatching { session.language() }.getOrDefault("")
                             if (heard.isNotBlank()) { language = heard; projects.update(id) { it.copy(heardLanguage = heard) } }

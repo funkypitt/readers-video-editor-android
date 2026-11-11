@@ -237,6 +237,7 @@ class WorkService : Service() {
      */
     private fun describe(e: Exception): String = when ((e as? Refused)?.reason) {
         Refused.Reason.NO_SPACE -> "NO_SPACE:" + (e as Refused).bytes
+        Refused.Reason.LANGUAGE -> "LANGUAGE:" + (e as Refused).detail
         null -> if (e is IllegalStateException && e.cause is ExportException) "EXPORT:" + (e.cause as ExportException).errorCodeName
                 else ("FAILED:" + (e.message ?: e.javaClass.simpleName)).take(400)
         else -> (e as Refused).reason.name
@@ -364,6 +365,7 @@ class WorkService : Service() {
                 Live.FETCH -> ctx.getString(R.string.phase_fetch, percent)
                 Live.UPDATE -> ctx.getString(R.string.phase_update)
                 Live.EXTRACT -> ctx.getString(R.string.phase_extract, percent)
+                Live.LANGUAGE -> ctx.getString(R.string.phase_language)
                 Live.TRANSCRIBE -> ctx.getString(R.string.phase_transcribe, percent)
                 Live.LAYOUT -> ctx.getString(R.string.phase_layout)
                 Live.EXPORT -> ctx.getString(R.string.phase_export, percent)

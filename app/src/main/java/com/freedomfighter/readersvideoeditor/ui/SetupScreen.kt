@@ -58,7 +58,7 @@ fun SetupScreen(activity: MainActivity, p: Project) {
                 }
                 // Chosen before the work starts; after that, the pieces already written were made with them.
                 val choosing = p.stage == Stage.NEW && !Live.busy(p.id)
-                TextRow(stringResource(R.string.spoken_language, languageName(ctx, p.language.ifBlank { p.heardLanguage })),
+                TextRow(stringResource(R.string.spoken_language, spokenName(ctx, p.language.ifBlank { p.heardLanguage })),
                     onClick = if (choosing) ({ menu = "language" }) else null)
                 TextRow(
                     stringResource(R.string.quality, qualityName(ctx, p.model)),
@@ -76,8 +76,7 @@ fun SetupScreen(activity: MainActivity, p: Project) {
                 stringResource(R.string.spoken_language_title),
                 Prompts.choices(Prefs.deviceLanguage()).map { code ->
                     MenuItem(languageName(ctx, code)) {
-                        activity.app.projects.update(p.id) { it.copy(language = code) }
-                        activity.app.prefs.rememberLanguage(code)
+                        activity.app.projects.update(p.id) { it.copy(language = code, languageSure = false, error = "") }
                     }
                 },
                 onDismiss = { menu = "" },
@@ -108,10 +107,15 @@ private fun choose(activity: MainActivity, p: Project, model: String) {
     activity.app.prefs.setModel(model)
 }
 
-/** A language as the phone names it: "français", "English"; "" is left to whisper. */
+/** A language in its own words, for the list to pick from: "français", "English"; "" is found by listening. */
 fun languageName(ctx: Context, code: String): String =
     if (code.isBlank()) ctx.getString(R.string.language_detect)
     else Locale.forLanguageTag(code).let { it.getDisplayLanguage(it) }.ifBlank { code }
+
+/** A language in the phone's words, inside a sentence: "anglais" on a French phone. */
+fun spokenName(ctx: Context, code: String): String =
+    if (code.isBlank()) ctx.getString(R.string.language_detect)
+    else Locale.forLanguageTag(code).getDisplayLanguage(Locale.getDefault()).ifBlank { code }
 
 fun qualityName(ctx: Context, model: String): String =
     ctx.getString(if (model == "high") R.string.quality_high else R.string.quality_normal)

@@ -29,7 +29,7 @@
     <string name="kind_video">видео</string>
     <string name="kind_sound">звук</string>
     <string name="spoken_language">язык речи: %1$s</string>
-    <string name="language_detect">определить автоматически</string>
+    <string name="language_detect">определяется автоматически</string>
     <string name="spoken_language_title">На каком языке говорят?</string>
     <string name="quality">качество: %1$s</string>
     <string name="quality_title">Качество расшифровки</string>
@@ -68,6 +68,10 @@
     <string name="leave_note">Можно выйти из приложения: работа продолжится, а если прервётся — возобновится с того же места.</string>
     <string name="resume">продолжить</string>
     <string name="retry">повторить</string>
+    <string name="transcribe_lang">расшифровать · язык: %1$s</string>
+    <string name="transcribe_fetch_lang">загрузить модель и расшифровать · язык: %1$s</string>
+    <string name="language_doubt">Слышен язык: %1$s. Выбран язык: %2$s.</string>
+    <string name="phase_language">определение языка речи…</string>
     <string name="transcribe_fetch">загрузить модель и расшифровать</string>
     <string name="interrupted">продолжить расшифровку</string>
     <string name="interrupted_hint">%1$s · остановлена на %2$d %%</string>
@@ -165,7 +169,6 @@
     <string name="align_center">по центру</string>
     <string name="haptics_row">вибрация: %1$s</string>
     <string name="new_projects_header">новые проекты</string>
-    <string name="default_language_row">язык речи: %1$s</string>
     <string name="default_quality_row">качество: %1$s</string>
     <string name="models_header">модели расшифровки на телефоне</string>
     <string name="models_none">Пока нет: модель загрузится при первой расшифровке.</string>

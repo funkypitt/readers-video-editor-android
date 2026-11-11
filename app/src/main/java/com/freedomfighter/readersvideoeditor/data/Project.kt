@@ -30,6 +30,8 @@ data class Project(
     val stage: Stage = Stage.NEW,
     /** The language whisper heard, once it has. */
     val heardLanguage: String = "",
+    /** The language chosen by hand was kept after the app said the recording sounds like another. */
+    val languageSure: Boolean = false,
     val createdAt: Long = System.currentTimeMillis(),
     val openedAt: Long = System.currentTimeMillis(),
     /** Why the last piece of work stopped, shown on the project; "" when it did not. */
@@ -39,7 +41,7 @@ data class Project(
         .put("id", id).put("name", name).put("sourceUri", sourceUri).put("sourceCopied", sourceCopied)
         .put("mime", mime).put("durationMs", durationMs).put("hasVideo", hasVideo)
         .put("width", width).put("height", height).put("language", language).put("model", model)
-        .put("stage", stage.name).put("heardLanguage", heardLanguage)
+        .put("stage", stage.name).put("heardLanguage", heardLanguage).put("languageSure", languageSure)
         .put("createdAt", createdAt).put("openedAt", openedAt).put("error", error)
 
     companion object {
@@ -57,6 +59,7 @@ data class Project(
             model = o.optString("model", "normal"),
             stage = runCatching { Stage.valueOf(o.optString("stage")) }.getOrDefault(Stage.NEW),
             heardLanguage = o.optString("heardLanguage"),
+            languageSure = o.optBoolean("languageSure"),
             createdAt = o.optLong("createdAt"),
             openedAt = o.optLong("openedAt"),
             error = o.optString("error"),

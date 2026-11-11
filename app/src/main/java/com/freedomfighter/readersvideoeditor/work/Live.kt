@@ -16,6 +16,7 @@ object Live {
     const val FETCH = "fetch"
     const val UPDATE = "update"
     const val EXTRACT = "extract"
+    const val LANGUAGE = "language"
     const val TRANSCRIBE = "transcribe"
     const val LAYOUT = "layout"
     const val EXPORT = "export"

@@ -70,3 +70,17 @@ updates, the screen and the notification say so. Why daily: the copy the library
 solving failed », « older than 90 days » — that read like a missing format, not a refusal. No
 ffmpeg: a site's file with picture and sound when it is 720p or more, otherwise the H.264 picture
 (≤ 1080p) and the AAC sound fetched apart and joined by `MediaMuxer` (`net/Mux.kt`).
+
+## The language spoken: found by listening, checked when chosen (2026-11-11)
+
+A new project starts with no language: before the first piece, `Language.detect` (readers-speech)
+looks at up to nine places, keeps the three where Silero hears the most speech and averages
+whisper's guesses; the language found is told to whisper for every piece. Neither the phone's
+language nor the last one chosen any more: both sent English videos to be transcribed as French
+by whoever did not look twice — and whisper then writes a fluent translation, not an error.
+A language chosen by hand is checked on the same passages: when detection is sure (≥ 0.7) and
+gives the chosen one almost no chance (< 0.1), the work stops and asks (« Langue entendue :
+français. Langue choisie : anglais. »), with one row for each. The start button names the language.
+
+On the emulator (x86, model « normal »): 14 s for the detection of a 2½-minute video; 40 s of
+chords then English → en 0.999; French with English chosen → fr 0.998, question asked.

@@ -24,13 +24,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.freedomfighter.readers.speech.whisper.Model
 import com.freedomfighter.readers.speech.whisper.Models
-import com.freedomfighter.readers.speech.whisper.Prompts
 import com.freedomfighter.readersvideoeditor.BuildConfig
 import com.freedomfighter.readersvideoeditor.MainActivity
 import com.freedomfighter.readersvideoeditor.R
 import com.freedomfighter.readersvideoeditor.data.Align
 import com.freedomfighter.readersvideoeditor.data.FontChoice
-import com.freedomfighter.readersvideoeditor.data.Prefs
 import com.freedomfighter.readersvideoeditor.data.TextSize
 import com.freedomfighter.readersvideoeditor.net.RemoteUi
 import kotlinx.coroutines.Dispatchers
@@ -71,7 +69,6 @@ fun SettingsScreen(activity: MainActivity) {
                 TextRow(stringResource(R.string.haptics_row, stringResource(if (s.haptics) R.string.yes else R.string.no))) { prefs.setHaptics(!s.haptics) }
 
                 Small(stringResource(R.string.new_projects_header), Modifier.padding(horizontal = rowPadH).padding(top = 22.dp, bottom = 4.dp))
-                TextRow(stringResource(R.string.default_language_row, languageName(ctx, prefs.newProjectLanguage()))) { menu = "language" }
                 TextRow(stringResource(R.string.default_quality_row, qualityName(ctx, s.model))) { menu = "quality" }
 
                 Small(stringResource(R.string.models_header), Modifier.padding(horizontal = rowPadH).padding(top = 22.dp, bottom = 4.dp))
@@ -94,9 +91,6 @@ fun SettingsScreen(activity: MainActivity) {
             }
         }
         when (menu) {
-            "language" -> TextMenu(stringResource(R.string.spoken_language_title),
-                Prompts.choices(Prefs.deviceLanguage()).map { code -> MenuItem(languageName(ctx, code)) { prefs.rememberLanguage(code) } },
-                onDismiss = { menu = "" })
             "quality" -> TextMenu(stringResource(R.string.quality_title), buildList {
                 add(MenuItem(qualityName(ctx, "normal")) { prefs.setModel("normal") })
                 if (highAllowed(ctx)) add(MenuItem(qualityName(ctx, "high"), ctx.getString(R.string.quality_high_slow)) { prefs.setModel("high") })

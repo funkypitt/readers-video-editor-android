@@ -42,6 +42,7 @@ fun WorkRows(activity: MainActivity, p: Project, readable: Boolean) {
         p.stage == Stage.READY -> T(stringResource(R.string.state_ready), Modifier.padding(horizontal = rowPadH, vertical = 10.dp), align = TextAlign.Start)
         else -> {
             val error = if (Live.errorProjectId == p.id) Live.error else p.error
+            if (error.startsWith("LANGUAGE:")) { LanguageQuestion(activity, p, error.substringAfter(':')); return }
             if (error.isNotBlank()) Small(errorText(ctx, error), Modifier.padding(horizontal = rowPadH).padding(bottom = 8.dp), color = LocalColors.current.fg, maxLines = 6)
             // Nothing heard: trying again would only say it again.
             if (isFinal(error)) return
@@ -51,19 +52,38 @@ fun WorkRows(activity: MainActivity, p: Project, readable: Boolean) {
             val started = p.stage != Stage.NEW
             val percent = if (started) Prepare.progress(activity.app.projects, p) else 0
             val fetch = modelHere == false
+            // The language is said on the button itself: it cannot be missed on the way to pressing it.
+            val spoken = spokenName(ctx, p.language.ifBlank { p.heardLanguage })
             val label = when {
-                fetch -> R.string.transcribe_fetch
-                error.isNotBlank() -> R.string.retry
-                started -> R.string.resume
-                else -> R.string.transcribe
+                fetch -> ctx.getString(R.string.transcribe_fetch_lang, spoken)
+                error.isNotBlank() -> ctx.getString(R.string.retry)
+                started -> ctx.getString(R.string.resume)
+                else -> ctx.getString(R.string.transcribe_lang, spoken)
             }
             val secondary = when {
                 fetch -> ctx.getString(R.string.quality_download, sizeText(ctx, Models.byKey(p.model).mb * 1_000_000L))
                 started -> ctx.getString(R.string.state_stopped, percent)
                 else -> null
             }
-            TextRow(stringResource(label), secondary = secondary, inverted = readable && modelHere != null,
+            TextRow(label, secondary = secondary, inverted = readable && modelHere != null,
                 onClick = { if (readable && modelHere != null) activity.startPrepare(p.id, fetch) })
         }
+    }
+}
+
+/**
+ * The recording plainly speaks [heard], not the language chosen by hand: say so, and let the
+ * person pick before minutes are spent transcribing in the wrong language. Either answer is kept.
+ */
+@Composable
+private fun LanguageQuestion(activity: MainActivity, p: Project, heard: String) {
+    val ctx = LocalContext.current
+    Small(ctx.getString(R.string.language_doubt, spokenName(ctx, heard), spokenName(ctx, p.language)),
+        Modifier.padding(horizontal = rowPadH).padding(bottom = 8.dp), color = LocalColors.current.fg, maxLines = 4)
+    for (code in listOf(heard, p.language)) {
+        TextRow(ctx.getString(R.string.transcribe_lang, spokenName(ctx, code)), inverted = code == heard, onClick = {
+            activity.app.projects.update(p.id) { it.copy(language = code, languageSure = true) }
+            activity.startPrepare(p.id, false)
+        })
     }
 }

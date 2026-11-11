@@ -18,12 +18,6 @@ data class Settings(
     val textSize: TextSize = TextSize.MEDIUM,
     val align: Align = Align.LEFT,
     val haptics: Boolean = true,
-    /**
-     * The spoken language last chosen: "" never chosen (a new project starts with the phone's
-     * language), "auto" left to whisper, else a language code. Detection is a choice one makes:
-     * on a short or unclear start whisper may take French for English, and then it translates.
-     */
-    val language: String = "",
     /** The transcription model a new project starts with: "normal" or "high" (see Models.byKey). */
     val model: String = "normal",
     /** When yt-dlp was last brought up to date, in the build that has one. */
@@ -43,7 +37,6 @@ class Prefs(context: Context) {
         textSize = enumOr(sp.getString("text_size", null), TextSize.MEDIUM),
         align = enumOr(sp.getString("align", null), Align.LEFT),
         haptics = sp.getBoolean("haptics", true),
-        language = sp.getString("language", "") ?: "",
         model = sp.getString("model", "normal") ?: "normal",
         ytdlpUpdated = sp.getLong("ytdlp_updated", 0),
     )
@@ -56,25 +49,21 @@ class Prefs(context: Context) {
     fun setTextSize(t: TextSize) = sp.edit().putString("text_size", t.name).apply()
     fun setAlign(a: Align) = sp.edit().putString("align", a.name).apply()
     fun setHaptics(v: Boolean) = sp.edit().putBoolean("haptics", v).apply()
-    fun setLanguage(v: String) = sp.edit().putString("language", v).apply()
     fun setModel(v: String) = sp.edit().putString("model", v).apply()
     fun setYtdlpUpdated(at: Long) = sp.edit().putLong("ytdlp_updated", at).apply()
 
     /** One tap: the next theme, round and round — the two inks first, then the Plume palettes. */
     fun nextTheme() = setTheme(Palettes.next(_settings.value.theme))
 
-    /** The language a new project starts with ("" = left to whisper). */
-    fun newProjectLanguage(): String = when (val l = _settings.value.language) {
-        "" -> deviceLanguage()
-        "auto" -> ""
-        else -> l
-    }
-
-    /** Remembers the language chosen on a project ("" = detection) for the next one. */
-    fun rememberLanguage(code: String) = setLanguage(code.ifBlank { "auto" })
+    /**
+     * The language a new project starts with: none, it is found by listening (see
+     * readers-speech `Language`). Neither the phone's language nor the last one chosen: either
+     * sends an English video to be transcribed as French by whoever does not look twice.
+     */
+    fun newProjectLanguage(): String = ""
 
     companion object {
-        /** The phone's language: what whisper is offered first. */
+        /** The phone's language: offered first among the languages chosen by hand. */
         fun deviceLanguage(): String = java.util.Locale.getDefault().language.takeIf { it.isNotBlank() } ?: "en"
     }
 }

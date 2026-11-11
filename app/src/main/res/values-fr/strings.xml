@@ -29,7 +29,7 @@
     <string name="kind_video">vidéo</string>
     <string name="kind_sound">son</string>
     <string name="spoken_language">langue parlée : %1$s</string>
-    <string name="language_detect">à détecter</string>
+    <string name="language_detect">reconnue automatiquement</string>
     <string name="spoken_language_title">Quelle langue est parlée ?</string>
     <string name="quality">qualité : %1$s</string>
     <string name="quality_title">Qualité de la transcription</string>
@@ -68,6 +68,10 @@
     <string name="leave_note">Vous pouvez quitter l\'app : le travail continue, et reprend là où il en était s\'il est interrompu.</string>
     <string name="resume">reprendre</string>
     <string name="retry">réessayer</string>
+    <string name="transcribe_lang">transcrire · langue : %1$s</string>
+    <string name="transcribe_fetch_lang">télécharger le modèle et transcrire · langue : %1$s</string>
+    <string name="language_doubt">Langue entendue : %1$s. Langue choisie : %2$s.</string>
+    <string name="phase_language">écoute de la langue parlée…</string>
     <string name="transcribe_fetch">télécharger le modèle et transcrire</string>
     <string name="interrupted">reprendre la transcription</string>
     <string name="interrupted_hint">%1$s · arrêtée à %2$d %%</string>
@@ -165,7 +169,6 @@
     <string name="align_center">centré</string>
     <string name="haptics_row">vibration : %1$s</string>
     <string name="new_projects_header">nouveaux projets</string>
-    <string name="default_language_row">langue parlée : %1$s</string>
     <string name="default_quality_row">qualité : %1$s</string>
     <string name="models_header">modèles de transcription sur le téléphone</string>
     <string name="models_none">Aucun pour l\'instant : un modèle est téléchargé la première fois que vous transcrivez.</string>
