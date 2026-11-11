@@ -1,0 +1,595 @@
+# Reader's Video Editor pour Android — chantier
+
+Plan arrêté le 2026-11-11 par Pierre et Claude (Fable), à mettre en œuvre par une autre
+session (Opus). Ce fichier est la seule source : il se lit sans la conversation d'origine.
+Tout ce qui est marqué **À VÉRIFIER** est une hypothèse que je n'ai pas pu prouver en
+écrivant le plan ; le reste a été lu dans le code cité.
+
+## 0. Mode d'emploi pour la session qui met en œuvre
+
+1. Lire ce fichier en entier, puis les fichiers cités au §3 (ils sont courts, sauf le desktop).
+2. Avancer jalon par jalon (§12), dans l'ordre. Un jalon = ses critères d'acceptation
+   tous verts, puis un commit poussé. Ne pas entamer le suivant avant.
+3. Cocher l'état dans le §15 (journal) à chaque jalon, avec ce qui a été mesuré.
+4. Ne rien publier (F-Droid, Play, site) avant que Pierre ait essayé l'APK privé sur son
+   téléphone : c'est le jalon 10, et il s'arrête là.
+5. Règles de la maison qui s'appliquent ici (mémoire du projet) : émulateur lancé sans
+   fenêtre sur son propre port, jamais celui d'une autre session, arrêté en fin de travail ;
+   jamais de média personnel comme échantillon ; textes de l'app écrits pour n'importe quel
+   utilisateur (ni historique ni jargon) ; six langues ; aucun téléchargement automatique au
+   lancement ; mécanismes évidents (pas de geste caché) ; un export est enregistré, puis
+   proposé au partage ; voir dans l'application avant d'annoncer qu'une chose marche ; la
+   variante privée est construite et livrée à chaque version ; n'étiqueter que ce qui est poussé.
+
+## 1. Ce qu'on construit
+
+Une app Android qui fait une seule chose : **monter une vidéo ou un enregistrement en
+surlignant sa transcription**, entièrement sur le téléphone.
+
+    fichier du téléphone → transcription locale (whisper.cpp) → page de texte
+    → on surligne ce qu'on garde (ou ce qu'on coupe) → export MP4 (ou M4A)
+
+Décisions prises avec Pierre le 2026-11-11 :
+
+| Sujet | Décision |
+|---|---|
+| Traduction, doublage, sous-titres traduits | **Hors de l'app.** Rien de la boîte à outils du desktop n'est porté. |
+| Sources distantes (YouTube, X) | **Variante privée seulement** (yt-dlp embarqué). La variante publique n'en contient pas une ligne. |
+| Longues tâches | **Service de premier plan**, verrou d'éveil, notification avec « Arrêter ». |
+| Transcription | **Par morceaux, reprenable** : un processus tué ne perd au plus qu'un morceau. |
+| Lenteur | Acceptée. On l'annonce (temps restant mesuré), on ne la cache pas. |
+
+Hors périmètre de la 0.1 (§14) : légendes incrustées, lecture d'un .srt, mode lecture,
+finition du son, export des sous-titres, EDL.
+
+## 2. Identité
+
+| | |
+|---|---|
+| Dossier | `~/code/readers-video-editor-android` |
+| Dépôt | `funkypitt/readers-video-editor-android` (créé **privé** ; passe public à la première publication : `gh repo edit --visibility public --accept-visibility-change-consequences`) |
+| Nom affiché | Reader's Video Editor |
+| applicationId / namespace | `com.freedomfighter.readersvideoeditor` |
+| Variantes | dimension `audience` : `publique`, `prive` (même applicationId, `versionCode = 1000 + public`, suffixe `-prive`, comme Podcasts) |
+| minSdk / target / compile | 29 / 36 / 36 |
+| Outils | AGP 8.7.3, Kotlin 2.0.21, Gradle 8.11.1, Compose BOM 2024.12.01, NDK 27.1.12297006 (mêmes que Podcasts) |
+| Licence | MIT (comme le desktop) |
+| Première version | 0.1.0, versionCode 1 |
+
+## 3. Ce qu'on réutilise, et où le lire
+
+### 3.1 Le desktop : la méthode de coupe (à porter fonction par fonction)
+
+`~/code/readers-video-editor/readers_video_editor.py` (8 013 lignes ; ne lire que ceci) :
+
+| Lignes | Fonction | Rôle | Porté dans |
+|---|---|---|---|
+| 53–66 | constantes `PAUSE_GAP=2.0`, `EDGE_GAP=0.3`, `FADE_DEFAULT=0.5`, `FADES`, `IMAGE_FADE_MIN=1.0`, `ANTI_CLICK=0.01`, `ESTIMATED_PLAY=0.25`, `PAUSE_SPEECH=0.15`, `PAUSE_MARK=0.25` | | `cut/Constants.kt` |
+| 1976–2006 | `tokens_from_words`, `place_edges` | mots → jetons, avec les passages « sans paroles » | `cut/Tokens.kt` |
+| 2030–2056 | `speech_moments` | où la voix parle dans un extrait | `cut/Speech.kt` |
+| 2057–2145 | `words_of`, `_strength`, `_spread`, `spread_words` | répartir les mots d'une phrase sur les moments de voix | `cut/Spread.kt` |
+| 2146–2162 | `tokens_from_srt` | phrases horodatées → jetons | `cut/Tokens.kt` |
+| 2333–2348 | `piece_bounds` | couper un long son en morceaux au point le plus calme | `work/Pieces.kt` |
+| 2409–2450 | `repair_word_timings` | mots aux durées aberrantes | `cut/Tokens.kt` (seulement si le jalon 7 retient les temps par mot) |
+| 3472–3476 | `margins` | | `cut/Cuts.kt` |
+| 3478–3505 | `quiet_point` | l'instant le plus calme près d'une borne | `cut/Cuts.kt` |
+| 3508–3535 | `clean_ranges`, `complement` | | `cut/Cuts.kt` |
+| 3538–3602 | `compute_cuts` | plages de jetons → morceaux gardés `{d, f, fi, fo, vi, vo, range}` | `cut/Cuts.kt` |
+| 3818–3928 | `produce_video` | référence du comportement de l'export (fondus son `hsin`, fondu image, carré) | `export/Exporter.kt` (autre moteur, même résultat) |
+| 4053–4110 | `log_text` | le journal .txt du montage | `export/Log.kt` |
+
+Un jeton est `[mot | None, début, fin, phrase]` : `None` = passage sans paroles.
+
+### 3.2 Reader's Podcasts : le patron Android (copier, puis adapter)
+
+`~/code/readers-podcasts` (public, Kotlin + Compose) :
+
+| Fichier | Ce qu'on en prend |
+|---|---|
+| `build.gradle.kts`, `settings.gradle.kts`, `gradle.properties`, `gradle/`, `gradlew*`, `.gitignore` | tels quels (changer `rootProject.name`) |
+| `app/build.gradle.kts` | les variantes `prive`/`publique`, `ndkVersion`, les dépendances ; retirer okhttp, media3-session, les dépendances de test du lecteur de flux |
+| `app/src/main/java/.../ui/Theme.kt`, `ui/Common.kt`, `ui/Format.kt`, `data/Palettes.kt`, `data/Prefs.kt`, `Errors.kt`, `data/Exports.kt` | le kit Reader's : thèmes de couleur, tuiles, `T`, `TextRow`, `ScreenTitle`, `Page`, `TextMenu`, `TextPrompt`. Ne garder de `Prefs` que thème, police, taille, alignement, vibration, langue et modèle de transcription. |
+| `TranscribeService.kt` (370 lignes) | **le modèle du service** : file, `Live` (état Compose lu par les écrans et la notification), verrou d'éveil 6 h, `onTimeout`, `giveUp`, `remaining()` (temps restant honnête). |
+| `transcribe/Transcriber.kt` (112 lignes) | l'appel de whisper par morceaux : `Models.open`, `WhisperSession(handle.path, Vad.modelPath(ctx), Voices.load(ctx))`, `Prompts.style` / `Prompts.forPiece`. |
+| `app/src/prive/.../net/Extractor.kt` (224 lignes) et `app/src/publique/.../net/Extractor.kt` (48 lignes) | le patron « même objet, deux sources » et toute la gestion de yt-dlp (init, mise à jour quand YouTube répond 403, `tail` des erreurs). |
+| `app/src/main/AndroidManifest.xml` | permissions de service, `extractNativeLibs="true"`, FileProvider des exports |
+| `app/src/main/res/values*/strings.xml` | la forme (six langues : `values`, `-fr`, `-de`, `-es`, `-pt`, `-ru`) |
+| `fastlane/`, `docs/`, `PRIVACY.md`, `PRIVACY.fr.md`, `README.md` | la forme |
+
+### 3.3 readers-speech : whisper sur le téléphone
+
+Sous-module git `speech/` (`https://github.com/funkypitt/readers-speech.git`, copie de travail
+canonique `~/code/readers-speech`). Paquet `com.freedomfighter.readers.speech`.
+
+    WhisperSession(modelPath, vadModelPath?, voices?).run(pcm16k: FloatArray, language?, prompt?, onProgress) : List<Segment>?
+    Segment(startMs, endMs, text, newVoice)          // des PHRASES, pas des mots
+    Models.NORMAL (ggml-small-q5_1, 190 Mo) / Models.HIGH (large-v3-turbo-q5_0, 574 Mo)
+    Models.isDownloaded / download(ctx, m, onProgress, cancelled) / open(ctx, m): ModelHandle?
+    Decoder.chunks(ctx, uri, seconds) { samples, rate, startMs -> continuer? }   // décodage en flux
+    Resample.to(Pcm(x, rate), 16_000)
+    Paragraphs.starts(segments): BooleanArray
+    WhisperLib.cancel()
+
+Pièges connus (fiche mémoire `project_readers_speech`) : déclarer `ndkVersion` dans l'app
+aussi (sinon des `.so` non strippés de 94 Mo) ; `git -c protocol.file.allow=always` pour
+ajouter un sous-module depuis un chemin local ; une édition dans `~/code/readers-speech`
+n'arrive dans une app qu'après `git -C <app>/speech pull`.
+
+**Deux ajouts au module** (rétro-compatibles, à faire dans `~/code/readers-speech`, commit,
+push, puis pull dans notre sous-module ; les autres apps les prendront à leur prochaine version) :
+
+1. `share/ModelFiles.kt` `SIBLINGS` et `src/main/AndroidManifest.xml` `<queries>` : ajouter
+   `com.freedomfighter.readersvideoeditor`, pour que l'app lise le modèle qu'une app sœur
+   possède déjà au lieu de retélécharger 190 Mo.
+2. Rien d'autre avant le jalon 7.
+
+## 4. Architecture
+
+```
+app/src/main/java/com/freedomfighter/readersvideoeditor/
+  App.kt                  Application : Prefs, Projects
+  MainActivity.kt         une activité, navigation par état (comme Podcasts)
+  Errors.kt
+  data/   Prefs.kt  Palettes.kt  Project.kt  Projects.kt  Exports.kt
+  cut/    Constants.kt  Tokens.kt  Speech.kt  Spread.kt  Cuts.kt  Sound.kt      ← Kotlin pur, sans Android
+  work/   WorkService.kt  Live.kt  Extract.kt  Pieces.kt  Transcribe.kt  Memory.kt
+  export/ Exporter.kt  FadeAudioProcessor.kt  FadeToBlack.kt  Log.kt
+  ui/     Theme.kt  Common.kt  Format.kt  HomeScreen.kt  WaitingScreen.kt
+          WorkshopScreen.kt  PageView.kt  PlayerPanel.kt  ExportSheet.kt  SettingsScreen.kt
+app/src/prive/java/.../net/Fetcher.kt        yt-dlp
+app/src/publique/java/.../net/Fetcher.kt     même forme, vide
+app/src/test/...                             tests JVM du paquet cut/ contre les valeurs du desktop
+tools/golden.py                              fabrique ces valeurs avec le code du desktop
+```
+
+`cut/` ne dépend que de la bibliothèque standard : c'est ce qui permet de prouver la parité
+avec le desktop par des tests JVM, sans émulateur.
+
+Dépendances de l'app : `project(":speech")`, Compose (BOM), activity-compose, core-ktx,
+lifecycle-runtime-compose, coroutines-android, `androidx.media3:media3-exoplayer`,
+`media3-ui`, `media3-transformer`, `media3-effect`, `media3-common` (Podcasts est en 1.5.1 ;
+prendre la dernière version stable et **le dire dans le journal**), et en
+`priveImplementation` `io.github.junkfood02.youtubedl-android:library:0.18.1`.
+
+## 5. Les données d'un projet
+
+`filesDir/projects/<id>/` (`<id>` = 8 caractères hexadécimaux aléatoires) :
+
+| Fichier | Contenu |
+|---|---|
+| `project.json` | `{id, name, sourceUri, sourceCopied, durationMs, hasVideo, width, height, language, model, stage, heardLanguage, createdAt, openedAt, error}` |
+| `audio16k.pcm` | le son entier, mono 16 kHz, **s16le brut** (115 Mo par heure). Sert à whisper, à `speech_moments`, à `quiet_point`. |
+| `pieces.json` | `{"bounds": [0, 4801600, …, n]}` en échantillons : les bornes des morceaux |
+| `pieces/0000.json` … | un fichier par morceau transcrit : `{"segments": [{startMs, endMs, text, newVoice}], "language": "fr"}`, temps absolus |
+| `tokens.json` | `{"tokens": [[mot|null, début, fin, phrase]…], "paragraphs": [indices de jetons], "estimated": true}` |
+| `selection.json` | `{"mode": "keep"|"cut", "ranges": [[i, j]…], "fade": 0.5, "imageFade": true, "square": false}` |
+
+`stage` : `new → extracting → extracted → transcribing → ready` (et `error` à part, dans le
+champ `error`, sans changer `stage` : on reprend là où c'était).
+
+**Toute écriture est atomique** : écrire `x.tmp`, `fsync`, `renameTo(x)`. C'est ce qui rend
+la reprise sûre : un fichier présent est un fichier complet.
+
+La source n'est **pas copiée** quand elle vient du sélecteur de documents (`ACTION_OPEN_DOCUMENT`
++ `takePersistableUriPermission`) : une vidéo pèse des Go. Elle **est copiée** dans
+`projects/<id>/source.<ext>` quand l'accès ne peut pas être gardé (partage `ACTION_SEND`,
+« ouvrir avec », téléchargement yt-dlp) ; vérifier d'abord l'espace libre (taille × 1,1) et
+le dire sinon. Si la source d'un projet n'est plus lisible : ligne « Le fichier d'origine
+n'est plus là — le retrouver », qui rouvre le sélecteur.
+
+Supprimer un projet = supprimer son dossier (confirmation par `TextPrompt`).
+
+## 6. Le travail de fond : `WorkService`
+
+Un seul service, une seule tâche à la fois, calqué sur `TranscribeService` de Podcasts.
+
+### 6.1 Déclaration
+
+```xml
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROCESSING" />
+<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+<uses-permission android:name="android.permission.WAKE_LOCK" />
+<uses-permission android:name="android.permission.INTERNET" />   <!-- le modèle ; et yt-dlp en privé -->
+<service android:name=".work.WorkService" android:exported="false"
+         android:foregroundServiceType="dataSync|mediaProcessing" />
+```
+
+Type passé à `startForeground` : `mediaProcessing` à partir de l'API 35 (le type n'existe
+pas avant), `dataSync` en dessous, et `dataSync` toujours pour le téléchargement du modèle
+et de yt-dlp. Les deux types ont un budget d'environ 6 h par 24 h sur Android 15+, après
+quoi le système appelle `onTimeout` : d'où la reprise. Pour Google Play, chaque type demande
+une déclaration avec une vidéo (fiche `reference_play_console_publishing`) : à prévoir au
+jalon 10, pas avant.
+
+`START_NOT_STICKY`. Le service n'est démarré que depuis l'activité au premier plan (Android
+refuse le démarrage d'un service de premier plan depuis l'arrière-plan) : **la reprise après
+une mort du processus se fait quand l'utilisateur rouvre l'app**, par une ligne en tête de
+l'accueil (§8.1), pas toute seule.
+
+### 6.2 Les tâches
+
+`Job(projectId, kind)` avec `kind` ∈ `PREPARE` (extraire + transcrire), `EXPORT`, `FETCH`
+(privé), `MODEL` (télécharger un modèle seul).
+
+`Live` (objet Compose, comme dans Podcasts) : `projectId`, `phase` ∈ `model | fetch | extract
+| transcribe | export | save`, `percent`, `error`, `errorProjectId`, et `remaining(phase, percent)`
+repris tel quel.
+
+### 6.3 `PREPARE`, étape par étape
+
+1. **Modèle.** S'il manque (ni ici ni chez une app sœur) : il n'est **pas** téléchargé en
+   douce. L'écran d'attente montre « La transcription a besoin d'un modèle de 190 Mo » et un
+   bouton « Télécharger » ; ce bouton lance `MODEL`, puis `PREPARE` enchaîne.
+2. **Garde-fous** (`work/Memory.kt`) avant de commencer :
+   - espace libre ≥ taille de `audio16k.pcm` attendue (durée × 32 000 octets) + 200 Mo ;
+   - `ActivityManager.MemoryInfo.availMem` ≥ 600 Mo pour `NORMAL`, ≥ 1 400 Mo pour `HIGH` ;
+     `HIGH` n'est proposé que si `totalMem` ≥ 6 Go.
+   Sinon : message clair, rien n'est lancé.
+3. **Extraction** (`stage = extracting`). `Decoder.chunks(ctx, uri, 30)` → `Resample.to(…, 16_000)`
+   → s16le ajouté à `audio16k.pcm.tmp` ; pourcentage par `startMs / durationMs`. À la fin :
+   renommer, `stage = extracted`. Interrompue : on recommence l'extraction (elle est rapide :
+   **À MESURER**, attendu de l'ordre d'une minute par heure de son).
+4. **Bornes** : `piece_bounds` porté (`PIECE = 300 s`, `search = 20 s`, lecture du fichier
+   par fenêtres, jamais le son entier en mémoire) → `pieces.json`.
+5. **Transcription** (`stage = transcribing`). Une `WhisperSession` pour toute la tâche.
+   Pour chaque morceau `k` dont `pieces/%04d.json` n'existe pas :
+   - lire ses échantillons dans `audio16k.pcm` (`RandomAccessFile`, s16 → float) ;
+   - invite : `Prompts.style(language)` pour le premier, sinon `Prompts.forPiece(language, queue)`
+     où `queue` = le texte des 12 derniers segments, **relus dans le fichier du morceau
+     précédent** (c'est ce qui marche aussi après une reprise) ;
+   - `session.run(...)` ; `null` = arrêté → sortir sans rien écrire ;
+   - décaler les temps de `bounds[k] / 16` ms, écrire `pieces/%04d.json` (atomique) ;
+   - pourcentage global = (échantillons faits + part du morceau en cours) / total.
+   La langue entendue vient du premier morceau (`session.language()`), écrite dans `project.json`.
+6. **Jetons.** Tous les morceaux présents → segments mis bout à bout → `tokens_from_srt`
+   porté (chaque segment est une « réplique » : ses mots sont répartis sur les moments de voix
+   mesurés dans `audio16k.pcm`) → `tokens.json` avec `estimated = true` ; paragraphes par
+   `Paragraphs.starts`. `stage = ready`.
+
+### 6.4 Reprise : ce qui doit être vrai
+
+| Événement | Ce qui se passe | Perte |
+|---|---|---|
+| « Arrêter » (notification ou écran) | `WhisperLib.cancel()`, sortie propre, `stage` inchangé | le morceau en cours |
+| Le système tue le processus | rien n'est écrit à moitié | le morceau en cours |
+| `onTimeout` (budget de 6 h épuisé) | comme « Arrêter », plus `error = "arrêté par le système"` | le morceau en cours |
+| Téléphone éteint, batterie vide | idem | le morceau en cours |
+| Réouverture de l'app | l'accueil montre « Transcription interrompue à 43 % — Reprendre » ; un appui relance `PREPARE`, qui saute ce qui existe | — |
+
+Un morceau de 300 s est donc la perte maximale. Ne pas « optimiser » en regroupant les écritures.
+
+Verrou d'éveil partiel, 6 h, libéré dans `finally` et `onDestroy` (comme Podcasts).
+
+## 7. Les temps des mots : le point délicat
+
+whisper, tel que le module l'expose, rend des **phrases** avec leurs bornes, pas des mots.
+Le desktop a exactement ce cas quand on lui donne un .srt : il répartit les mots de chaque
+réplique sur les moments où la voix parle (`tokens_from_srt`), puis `compute_cuts(...,
+estimated=True)` cherche le point calme des deux côtés (± 0,25 s). **La 0.1 fait cela** :
+aucune modification du code natif, méthode déjà éprouvée.
+
+Conséquence à dire honnêtement dans le journal : une coupe en fin de phrase tombe juste
+(il y a une pause) ; une coupe au milieu d'une phrase dite d'un trait peut tomber à côté du
+mot. Le jalon 7 mesure si les temps par jeton de whisper.cpp font mieux, et tranche.
+
+## 8. Les écrans
+
+Kit et thèmes de Podcasts. Une activité, pas de bibliothèque de navigation. Portrait et
+paysage tous deux permis.
+
+### 8.1 Accueil
+
+- Titre « Reader's Video Editor ».
+- Si une tâche a été interrompue : en tête, « Transcription interrompue à N % — Reprendre ».
+- Grande ligne « Ouvrir une vidéo ou un enregistrement » → `ACTION_OPEN_DOCUMENT`, types
+  `video/*` et `audio/*`.
+- **Privé seulement** (`BuildConfig.REMOTE`) : champ « Adresse YouTube ou X » + « Chercher ».
+  Dans la variante publique ce champ n'existe pas (ni la chaîne, ni le code : il est dans
+  `src/prive`).
+- « Reprendre » : la liste des projets, le plus récent d'abord : nom, durée, état (« prêt »,
+  « transcription 43 % », « en attente »). Appui = ouvrir ; ligne « Supprimer » dans le
+  projet ouvert, pas par appui long.
+- « Réglages ».
+
+L'app est aussi une cible de partage et d'ouverture : `ACTION_SEND` et `ACTION_VIEW` pour
+`video/*` et `audio/*` (alias d'activité libellé « Monter avec Reader's Video Editor ») ;
+en privé, `ACTION_SEND` `text/plain` contenant une adresse → même chemin que le champ.
+
+### 8.2 Avant la transcription, et l'attente
+
+À l'ouverture d'un fichier neuf : nom, durée, puis deux choix sur la même page — « Langue
+parlée » (`Prompts.choices(langue du téléphone)`, « détecter » compris) et « Qualité »
+(`normale` / `haute`, avec la taille du modèle et, une fois mesuré, le temps attendu) — et
+un bouton « Transcrire ». Rien ne démarre sans cet appui.
+
+Pendant le travail : la phase en clair (« J'écoute la vidéo… 43 % · encore 12 minutes »),
+« Arrêter », et une phrase : « Vous pouvez quitter l'app : le travail continue, et reprend là
+où il en était s'il est interrompu. » À l'échec : le message et « Réessayer ».
+
+### 8.3 L'atelier
+
+De haut en bas, en portrait :
+
+1. **Image** (`PlayerView` de Media3, sans ses commandes) : bandeau 16:9 sur toute la largeur,
+   absent pour un fichier sans image. En paysage : image et commandes à gauche, page à droite.
+2. **Commandes de lecture** : −5 s, lecture/pause, +10 s, position / durée, et « Écouter le
+   montage » (lecture qui saute ce qui est coupé). Le bouton de lecture a un état d'attente
+   visible tant que le lecteur n'est pas prêt.
+3. **La page** : le texte en paragraphes, l'heure du paragraphe au-dessus de chacun (appui
+   sur l'heure = aller là). Surligné = fond de la couleur d'accent, texte `onAccent` ; coupé
+   (en mode « je coupe ») = barré et atténué ; les passages sans paroles sont un jeton visible
+   « (sans paroles, 4 s) » qu'on peut surligner comme un mot ; le mot en cours de lecture est souligné.
+4. **Barre d'outils**, toujours visible en bas :
+   - « Je surligne : **ce que je garde** | ce que je coupe » (segmenté, comme le desktop) ;
+   - trois outils, un seul actif, libellés en toutes lettres : **Écouter** (toucher un mot =
+     lire à partir de là), **Surligner**, **Effacer** ;
+   - Annuler, Rétablir ;
+   - « Montage de 1:23 » (durée calculée) et le bouton plein **« Produire »**.
+
+**Le geste de surlignage** (Surligner et Effacer) : toucher le premier mot, puis le dernier.
+Après le premier appui, le mot est encadré et une ligne d'aide au-dessus de la barre dit
+« Touchez le dernier mot du passage » avec « Annuler ». Le même mot deux fois = ce mot seul.
+Pas de glisser, pas d'appui long : le doigt cache ce qu'il vise, et la page doit défiler
+librement sous lui.
+
+**Réalisation de la page** : `LazyColumn` d'un élément par paragraphe ; chaque paragraphe
+est un `Text` sur une `AnnotatedString` construite depuis les jetons (une table
+`décalage de caractère → indice de jeton`), `onTextLayout` gardé, `pointerInput { detectTapGestures }`
+→ `layout.getOffsetForPosition(pos)` → jeton. Les styles (surligné, barré, souligné) se
+recalculent par paragraphe seulement ; le mot en cours de lecture ne recompose que son
+paragraphe (`derivedStateOf`). Défilement automatique vers le mot lu seulement en lecture
+et si l'utilisateur n'a pas fait défiler depuis 3 s.
+
+**État** : `ranges: List<IntRange>` normalisées par `clean_ranges` ; pile d'annulation de
+100 états ; chaque changement écrit `selection.json` (différé de 300 ms). Changer de mode
+garder/couper **ne touche pas** aux plages (le desktop fait pareil : c'est `inverse`).
+
+**Écouter le montage** : `compute_cuts` sur la sélection courante ; pendant la lecture, une
+boucle (toutes les 40 ms) qui, quand la position dépasse `f` du morceau courant, saute à `d`
+du suivant, et s'arrête après le dernier.
+
+### 8.4 Produire
+
+Feuille depuis le bas : « Fondu » (0 / 0,2 / 0,5 / 1 / 1,5 s, défaut 0,5), « Fondu au noir
+entre les passages » (oui/non), « Format carré » (oui/non), « Sortie » : vidéo MP4, ou son
+seul M4A (seul choix si la source n'a pas d'image). Bouton « Produire le montage ».
+Puis : jauge, temps restant, « Arrêter ». À la fin : « Montage terminé », le nom du
+fichier, et trois lignes : « Regarder », « Partager », « Fermer ».
+
+### 8.5 Réglages
+
+Thème (les dix palettes), police, taille du texte, alignement, vibration ; langue et qualité
+de transcription par défaut ; les modèles présents, avec leur taille et « Supprimer » ; en
+privé : la version de yt-dlp et « Mettre à jour » ; « À propos » (version, licence, lien du dépôt).
+
+## 9. L'export
+
+Media3 **Transformer**, dans `WorkService` (tâche `EXPORT`). Le Transformer se crée et se
+pilote **sur un seul fil qui a un Looper** : le fil principal du service ; la progression se
+lit par `getProgress(ProgressHolder)` toutes les 500 ms.
+
+    cuts = compute_cuts(audio16k.pcm, tokens, ranges, fade, durée, inverse = (mode == "cut"), estimated)
+    pour chaque morceau c :
+        MediaItem(uri) + ClippingConfiguration(startMs = c.d, endMs = c.f)
+        EditedMediaItem(effects = Effects(
+            audio  = [FadeAudioProcessor(fi = c.fi, fo = c.fo, durée = c.f − c.d)],
+            vidéo = [carré ?] + [FadeToBlack(vi, vo, fv = min(fade, durée/2)) si « fondu au noir »]))
+    Composition(EditedMediaItemSequence(tous les morceaux))
+    Transformer(H.264 + AAC, HDR → SDR par OpenGL) .start(composition, cacheDir/export/<nom>.partial.mp4)
+
+- **`FadeAudioProcessor`** (`BaseAudioProcessor`) : compte les trames depuis `onFlush` ;
+  gain d'entrée et de sortie en cosinus surélevé, `g(x) = (1 − cos(πx)) / 2` — c'est la courbe
+  `hsin` de ffmpeg que le desktop emploie. Sans fondu demandé : `ANTI_CLICK` (10 ms).
+- **`FadeToBlack`** : une `RgbMatrix` dont la matrice dépend du temps de l'image (échelle
+  des trois couleurs de 0 à 1). `vi` / `vo` viennent de `compute_cuts` : pas de fondu depuis
+  le noir au tout début (la première image est la vignette), ni entre deux morceaux
+  séparés de moins de `IMAGE_FADE_MIN`.
+  **À VÉRIFIER** : le temps reçu par l'effet repart-il de 0 à chaque morceau, ou garde-t-il
+  le temps de la source ? L'écrire pour les deux cas (soustraire `c.d` si besoin) et le
+  prouver par le test du jalon 6.
+- **Carré** : `Presentation.createForAspectRatio(1f, LAYOUT_SCALE_TO_FIT_WITH_CROP)`.
+- **Taille** : celle de la source, plafonnée à 1080 de haut. Débit vidéo : 8 Mbit/s en 1080p,
+  5 en 720p, 2,5 en dessous ; son AAC 192 kbit/s.
+- **Son seul** : même composition, `setRemoveVideo(true)`, sortie `.m4a`. Pas de MP3 : le
+  téléphone n'a pas d'encodeur MP3.
+- **Fin** : copier le fichier dans MediaStore — `Movies/Reader's Video Editor/<nom>_edit.mp4`
+  (ou `Music/Reader's Video Editor/<nom>_edit.m4a`), `IS_PENDING` pendant l'écriture ; si le
+  nom existe, `_edit 2`, etc. Puis le journal `<nom>_edit.txt` dans `Documents/Reader's Video
+  Editor/` (`log_text` porté). Supprimer le fichier de cache. « Partager » passe l'adresse
+  MediaStore.
+- L'export n'est **pas** reprenable : interrompu, il se relance du début (il est rapide,
+  l'encodeur est matériel). Le dire dans le message d'échec.
+- **À VÉRIFIER** dans les sources de la version de Media3 retenue : les noms exacts
+  (`EditedMediaItemSequence`, `Effects`, `Composition.Builder`, `setHdrMode`), et que
+  plusieurs morceaux tirés du même fichier se suivent sans trou ni image figée à la jointure.
+
+## 10. La variante privée : YouTube et X
+
+`Fetcher` (dans `src/prive` et `src/publique`, même forme, comme `Extractor` de Podcasts) :
+
+```kotlin
+object Fetcher {
+    const val AVAILABLE: Boolean
+    fun prepare(context: Context)
+    fun fetch(context: Context, url: String, directory: File, onProgress: (Int) -> Unit,
+              cancelled: () -> Boolean, onUpdating: () -> Unit = {}): Fetched?   // null = arrêté
+    data class Fetched(val file: File, val title: String)
+    fun cancel(id: String)
+    fun update(context: Context): String
+    fun version(context: Context): String
+}
+```
+
+Reprendre de `Extractor.kt` privé : `prepare`, `stale` + mise à jour + second essai,
+`tail`, `update` (canal NIGHTLY), `version`, `cancel`.
+
+**Sans ffmpeg** (il pèserait 30 à 40 Mo de plus par architecture) :
+
+1. Premier essai, un seul fichier déjà assemblé : `-f "b[ext=mp4][height<=1080]/b[ext=mp4]"`
+   (c'est ce que X sert ; YouTube n'a plus guère que du 360p sous cette forme).
+2. Si la hauteur obtenue est < 720 et que le site propose mieux en pistes séparées : deux
+   téléchargements, `-f "bv[vcodec^=avc1][height<=1080][ext=mp4]"` et `-f "ba[ext=m4a]"`,
+   puis **assemblage sans réencodage** par `MediaExtractor` + `MediaMuxer` (`net/Mux.kt`,
+   dans `src/prive`) en un seul MP4. Le titre vient de `-J --skip-download` (voir `describe`).
+3. **À VÉRIFIER** sur de vraies adresses (une vidéo YouTube, un post X) à l'émulateur. Si
+   l'assemblage par `MediaMuxer` se révèle fragile, repli admis : ajouter
+   `youtubedl-android:ffmpeg` en `priveImplementation` et laisser yt-dlp assembler — le noter
+   dans le journal avec le poids gagné par l'APK.
+
+Le fichier arrive dans `projects/<id>/source.mp4` (`sourceCopied = true`), le projet prend le
+titre de la vidéo, et `PREPARE` suit. Options communes : `--no-playlist --no-mtime --newline --retries 3`.
+
+Variante `prive` : `isDefault = true`, `buildConfigField("boolean", "REMOTE", "true")`,
+`versionCode = 1000 + (android.defaultConfig.versionCode ?: 1)`, `versionNameSuffix = "-prive"`,
+`ndk { abiFilters += listOf("arm64-v8a", "x86_64") }`. Variante `publique` : `REMOTE = false`.
+yt-dlp est sous GPLv3 : la variante privée n'est jamais distribuée (le dire dans le README,
+comme Podcasts).
+
+## 11. Les tests
+
+### 11.1 Parité avec le desktop (JVM, sans appareil)
+
+`tools/golden.py`, lancé avec `~/.venvs/readers-video/bin/python` :
+
+- fabrique un son d'essai **synthétique** (`espeak-ng` : six phrases en français et en
+  anglais séparées de silences de 0,3 à 3 s, 16 kHz mono) — jamais un fichier personnel ;
+- importe `readers_video_editor` (ajouter `~/code/readers-video-editor` au chemin ;
+  `QT_QPA_PLATFORM=offscreen`) et appelle les vraies fonctions ;
+- écrit dans `app/src/test/resources/golden/` : `voice.pcm`, et pour chaque fonction un JSON
+  `{entrées, sortie}` : `speech_moments`, `words_of`, `spread_words`, `tokens_from_words`,
+  `tokens_from_srt`, `piece_bounds` (avec un son de 20 min fabriqué par répétition),
+  `quiet_point`, `clean_ranges`, `complement`, `compute_cuts` (au moins : garder / couper,
+  fondu 0 et 0,5, `estimated` vrai et faux, plages contiguës, première et dernière plages,
+  deux plages qui se chevauchent après recherche du point calme).
+
+Les tests Kotlin (`CutParityTest`) relisent ces JSON et exigent l'égalité à 1 ms près.
+Le script et ses sorties sont commités : le desktop reste la référence.
+
+### 11.2 Sur l'émulateur
+
+AVD `api36`, sans fenêtre, sur un port à soi (voir `reference_emulator_launch`,
+`feedback_shared_emulators`, `feedback_stop_emulators`). Vidéo d'essai synthétique : le
+`test.mp4` du desktop se refabrique par `ffmpeg -f lavfi -i testsrc` + la voix `espeak-ng`
+(2 min, puis une version de 25 min pour la reprise). `adb push` dans `/sdcard/Movies/`.
+
+Preuves demandées, à consigner dans le journal avec les chiffres :
+
+1. **Reprise** : lancer la transcription de la vidéo de 25 min, `adb shell am force-stop`
+   pendant le 3ᵉ morceau, rouvrir, « Reprendre » : les morceaux 0 à 1 ne sont pas refaits
+   (dates des fichiers inchangées), le résultat final est identique, à la ponctuation près, à
+   une transcription d'une traite.
+2. **Export** : `ffprobe` sur la sortie (lancé sur le poste après `adb pull`) : durée = somme
+   des morceaux à 0,1 s près ; une image extraite au milieu d'un fondu est plus sombre que
+   ses voisines ; le son ne claque pas aux jointures (pic d'échantillon à la jointure sous
+   le niveau du son voisin).
+3. **Variante publique** : `unzip -l` de l'APK public ne contient ni `libpython`, ni
+   `youtubedl`, et `aapt2 dump strings` ne contient pas « YouTube ».
+
+L'émulateur ne prouve rien sur la **vitesse** (ni whisper ni l'encodeur matériel) : les temps
+se mesurent sur le téléphone de Pierre, au jalon 10.
+
+## 12. Les jalons
+
+Chaque jalon se termine par : tests verts, `./gradlew assemblePriveDebug assemblePubliqueDebug`
+vert, commit, push, ligne dans le §15.
+
+**J0 — Squelette.** Copier de Podcasts ce que dit le §3.2 ; sous-module `speech` ; les deux
+variantes ; manifeste du §6.1 ; icône provisoire ; écran d'accueil vide au thème Reader's.
+*Acceptation* : les deux APK de débogage s'installent et s'ouvrent sur l'émulateur ; l'APK
+public n'a pas de bibliothèque yt-dlp.
+
+**J1 — La méthode de coupe.** Paquet `cut/`, `tools/golden.py`, `CutParityTest`.
+*Acceptation* : toutes les fonctions du §3.1 (sauf `repair_word_timings`, `produce_video`,
+`log_text`) à parité avec le desktop.
+
+**J2 — Projets et ouverture.** `Project`, `Projects`, sélecteur de documents, permission
+gardée, copie quand il le faut, écran « avant la transcription », liste « Reprendre »,
+suppression. *Acceptation* : ouvrir, quitter, tuer l'app, rouvrir : le projet est là.
+
+**J3 — Le service.** `WorkService`, `Live`, notification, `MODEL`, `PREPARE` complet (§6.3),
+garde-fous, écran d'attente, reprise. Ajouter l'app aux `SIBLINGS` de readers-speech.
+*Acceptation* : preuve n° 1 du §11.2 ; « Arrêter » depuis la notification ; refus propre
+quand le modèle manque et qu'il n'y a pas de réseau.
+
+**J4 — L'atelier, sans le son.** `PageView`, les trois outils, le geste en deux appuis,
+garder/couper, annuler/rétablir, durée du montage, persistance. *Acceptation* : sur une
+transcription de 25 min (≈ 3 500 mots) le défilement reste fluide et un appui surligne en
+moins de 100 ms ressentis ; captures d'écran portrait et paysage regardées.
+
+**J5 — Le lecteur.** `PlayerPanel` (ExoPlayer), outil Écouter, mot souligné, « Écouter le
+montage ». *Acceptation* : la lecture du montage saute bien les coupes, vérifié par les
+positions journalisées ; le bouton montre l'attente.
+
+**J6 — L'export.** §9 en entier, feuille « Produire », écran de fin, journal .txt.
+*Acceptation* : preuve n° 2 du §11.2, pour la vidéo, le carré et le son seul ; les deux
+**À VÉRIFIER** du §9 tranchés et notés.
+
+**J7 — Les temps des mots (mesure, puis décision).** Dans `~/code/readers-speech/src/main/cpp/jni.c` :
+un drapeau global `setTokenTimestamps(boolean)` (faux par défaut : les autres apps ne
+changent pas) qui met `params.token_timestamps = true`, et trois lectures
+`segmentTokenCount / segmentTokenText / segmentTokenT0T1` (`whisper_full_n_tokens`,
+`whisper_full_get_token_data`). Regrouper les jetons en mots (un jeton qui commence par une
+espace ouvre un mot ; écarter les jetons spéciaux). **À VÉRIFIER** : avec la détection de
+voix (VAD), les temps des jetons sont-ils remis sur le temps du fichier comme ceux des
+segments ? Sinon, mesurer sans VAD.
+Mesure : la voix synthétique du §11.1, dont `espeak-ng` donne les vrais temps de mots
+(`--pho` ou un mot par appel) ; erreur médiane et 90ᵉ centile des débuts de mots, méthode
+« répartition » contre méthode « jetons ».
+*Décision* : adopter les jetons (`estimated = false`, `repair_word_timings` porté) si leur
+erreur médiane est inférieure d'au moins un tiers **et** que le temps de transcription ne
+monte pas de plus de 15 % ; sinon garder la répartition. Écrire les chiffres dans le journal
+et dans `docs/NOTES.md`.
+
+**J8 — La variante privée.** §10. *Acceptation* : une adresse YouTube et une adresse X
+donnent chacune un projet transcrit ; preuve n° 3 du §11.2 ; partage d'une adresse depuis un
+navigateur.
+
+**J9 — Finitions.** Réglages ; six langues (en, fr, de, es, pt, ru) relues contre la règle
+« pour n'importe quel utilisateur » ; messages d'erreur ; TalkBack sur les boutons ; icône
+et bannière (`project_store_assets`) ; `README.md`, `PRIVACY.md` / `.fr.md`,
+`docs/NOTES.md`, `fastlane/metadata/android/{en-US,fr-FR}` (description courte :
+`feedback_app_descriptions`). *Acceptation* : aucun texte en dur ; les six langues affichées
+une fois chacune à l'émulateur.
+
+**J10 — 0.1.0 pour Pierre, et arrêt.** `assemblePriveRelease` → `gallaz-sign … --release-only`
+(paquet né après le 2026-09-11) → `~/kDrive/apk/ReadersVideoEditor-prive-v0.1.0.apk`, et par
+le bot Telegram s'il fait moins de 50 Mo. Dire à Pierre quoi essayer : une vidéo de 2 min
+filmée au téléphone, une d'une heure branchée sur secteur, téléphone verrouillé ; relever les
+temps (extraction, transcription par minute de son, export). **Ne pas publier.** La suite
+(dépôt public, F-Droid `~/fdroid-repo`, gallaz.ch/apps, mode d'emploi, enregistrement du
+paquet pour la vérification des développeurs Android, Google Play et ses déclarations de
+service avec vidéos) attend son retour et se fait d'après les fiches `reference_fdroid_repo`,
+`reference_apps_site`, `project_readers_manual`, `reference_android_developer_verification`,
+`reference_play_console_publishing`.
+
+## 13. Risques, du plus lourd au plus léger
+
+1. **Précision des coupes au milieu d'une phrase** (§7). Parade : jalon 7 ; sinon l'outil
+   reste bon pour couper par phrases, et il faut le dire dans la description.
+2. **Transformer et les jointures** (§9). Parade de repli si les jointures sont mauvaises :
+   exporter chaque morceau à part puis les assembler par `MediaMuxer` (les réglages
+   d'encodage étant identiques), ce qui est la méthode du desktop.
+3. **Budget de 6 h des services** sur Android 15+ : une vidéo de trois heures avec le modèle
+   `haute` peut le dépasser. La reprise couvre le cas ; l'écran doit l'annoncer plutôt que
+   de laisser croire à une panne.
+4. **Mémoire** avec `haute` sur un téléphone de 6 Go : garde-fou du §6.3, et repli proposé
+   sur `normale`.
+5. **yt-dlp sans ffmpeg** (§10) : repli prévu.
+6. **Source disparue ou permission perdue** : ligne « le retrouver » (§5).
+
+## 14. Après la 0.1 (ne pas commencer sans demande)
+
+- Légendes incrustées façon réseaux sociaux (`caption_cards`, lignes 3293–3360 du desktop)
+  par `OverlayEffect` / `TextOverlay`.
+- Lire un .srt choisi par l'utilisateur à la place de la transcription.
+- Mode lecture (la page seule) et « enregistrer le texte ».
+- En privé : sous-titres de YouTube comme transcription toute faite.
+- Fichier WAV en sortie.
+
+## 15. Journal
+
+| Date | Jalon | État, mesures, décisions |
+|---|---|---|
+| 2026-11-11 | plan | Dossier et dépôt créés ; rien n'est codé. |
