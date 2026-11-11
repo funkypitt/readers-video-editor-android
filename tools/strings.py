@@ -1457,6 +1457,14 @@ T = {
         "pt": 'nenhuma fala ouvida',
         "ru": 'речь не обнаружена',
     },
+    "phase_update": {
+        "en": 'updating the video fetcher…',
+        "fr": 'mise à jour du téléchargeur de vidéos…',
+        "de": 'Video-Lader wird aktualisiert …',
+        "es": 'actualizando el descargador de vídeos…',
+        "pt": 'a atualizar o transferidor de vídeos…',
+        "ru": 'обновление загрузчика видео…',
+    },
 }
 
 # The private build's own words (fetching from YouTube or X): written to src/prive/res, so the

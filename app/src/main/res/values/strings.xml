@@ -183,4 +183,5 @@
     <string name="cd_pause">pause</string>
     <string name="cd_waiting">loading</string>
     <string name="state_no_speech">no speech heard</string>
+    <string name="phase_update">updating the video fetcher…</string>
 </resources>

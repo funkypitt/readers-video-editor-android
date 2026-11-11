@@ -182,4 +182,5 @@
     <string name="cd_pause">Pause</string>
     <string name="cd_waiting">wird geladen</string>
     <string name="state_no_speech">keine Sprache gehört</string>
+    <string name="phase_update">Video-Lader wird aktualisiert …</string>
 </resources>

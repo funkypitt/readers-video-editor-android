@@ -14,6 +14,7 @@ import androidx.compose.runtime.setValue
 object Live {
     const val MODEL = "model"
     const val FETCH = "fetch"
+    const val UPDATE = "update"
     const val EXTRACT = "extract"
     const val TRANSCRIBE = "transcribe"
     const val LAYOUT = "layout"

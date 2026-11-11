@@ -62,7 +62,10 @@ Results are cached in `bench/.work/`; delete a file there to run that part again
 
 ## Fetching (private build)
 
-yt-dlp is brought up to date at most once a day before a fetch: the copy the library ships with
+yt-dlp is kept up to date three ways, as in Reader's Podcasts but tighter: at most once a day
+before a fetch (the date is written only after a real success), once more and a second try when
+a site turns the fetch away, and by hand in the settings (« bring it up to date »). While it
+updates, the screen and the notification say so. Why daily: the copy the library ships with
 (2025.11.12 in youtubedl-android 0.18.1) is turned away by YouTube with *warnings* — « n challenge
 solving failed », « older than 90 days » — that read like a missing format, not a refusal. No
 ffmpeg: a site's file with picture and sound when it is 720p or more, otherwise the H.264 picture

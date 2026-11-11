@@ -52,7 +52,7 @@ fun HomeScreen(activity: MainActivity) {
                 }
                 // The private build only: a video from an address. Nothing at all in the public one.
                 item(key = "address") { RemoteUi.AddressRow(onFetch = { activity.startFetch(it) }) }
-                if (Live.phase == Live.FETCH || (Live.waiting.isNotEmpty() && projects.none { it.id in Live.waiting })) {
+                if (Live.phase == Live.FETCH || Live.phase == Live.UPDATE || (Live.waiting.isNotEmpty() && projects.none { it.id in Live.waiting })) {
                     item(key = "fetching") {
                         val ctx = LocalContext.current
                         T(WorkService.phaseLabel(ctx, Live.phase.ifEmpty { "" }, Live.percent), Modifier.padding(horizontal = rowPadH, vertical = 8.dp),

@@ -182,4 +182,5 @@
     <string name="cd_pause">pause</string>
     <string name="cd_waiting">chargement</string>
     <string name="state_no_speech">aucune parole entendue</string>
+    <string name="phase_update">mise à jour du téléchargeur de vidéos…</string>
 </resources>

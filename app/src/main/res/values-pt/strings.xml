@@ -182,4 +182,5 @@
     <string name="cd_pause">pausa</string>
     <string name="cd_waiting">a carregar</string>
     <string name="state_no_speech">nenhuma fala ouvida</string>
+    <string name="phase_update">a atualizar o transferidor de vídeos…</string>
 </resources>

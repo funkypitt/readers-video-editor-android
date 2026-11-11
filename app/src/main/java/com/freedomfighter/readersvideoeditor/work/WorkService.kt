@@ -185,7 +185,9 @@ class WorkService : Service() {
         if (!online()) throw Refused(Refused.Reason.NO_NETWORK)
         val dir = app.projects.dir(job.projectId)
         val got = withContext(Dispatchers.IO) {
-            Fetcher.fetch(this@WorkService, job.url, dir, job.projectId, { Live.percent = it.coerceIn(0, 99) }, { cancelled.get() })
+            Fetcher.fetch(this@WorkService, job.url, dir, job.projectId,
+                { Live.phase = Live.FETCH; Live.percent = it.coerceIn(0, 99) }, { cancelled.get() },
+                onUpdating = { Live.phase = Live.UPDATE; Live.percent = 0 })
         }
         if (got == null || cancelled.get()) { dir.deleteRecursively(); return }
         withContext(Dispatchers.IO) { app.projects.fromFetched(job.projectId, got.file, got.title) }
@@ -360,6 +362,7 @@ class WorkService : Service() {
             val label = when (phase) {
                 Live.MODEL -> ctx.getString(R.string.phase_model, percent)
                 Live.FETCH -> ctx.getString(R.string.phase_fetch, percent)
+                Live.UPDATE -> ctx.getString(R.string.phase_update)
                 Live.EXTRACT -> ctx.getString(R.string.phase_extract, percent)
                 Live.TRANSCRIBE -> ctx.getString(R.string.phase_transcribe, percent)
                 Live.LAYOUT -> ctx.getString(R.string.phase_layout)

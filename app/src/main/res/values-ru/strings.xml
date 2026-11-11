@@ -182,4 +182,5 @@
     <string name="cd_pause">пауза</string>
     <string name="cd_waiting">загрузка</string>
     <string name="state_no_speech">речь не обнаружена</string>
+    <string name="phase_update">обновление загрузчика видео…</string>
 </resources>
