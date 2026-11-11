@@ -642,3 +642,4 @@ service avec vidéos) attend son retour et se fait d'après les fiches `referenc
 |---|---|---|
 | 2026-11-11 | plan | Dossier et dépôt créés ; rien n'est codé. |
 | 2026-11-11 | plan | Ajout du banc mobile contre desktop (§11.3) ; il remplace la mesure sur voix synthétique au jalon 7. |
+| 2026-11-11 | J0 | Squelette : kit Reader's de Podcasts, sous-module `speech` (0d57014), variantes `prive`/`publique`. **Media3 1.11.1** (dernière stable) ; elle est compilée en Kotlin 2.2, d'où **Kotlin 2.2.10** (Podcasts est en 2.0.21 ; AGP reste 8.7.3). llama.cpp exclu de l'APK (`packaging.jniLibs.excludes`) : −17 Mo. APK de débogage : public 37,7 Mo, privé 74 Mo ; le public ne contient ni `libpython` ni yt-dlp. Les deux s'installent et s'ouvrent sur l'émulateur api36 (versionCode 1 / 1001). |

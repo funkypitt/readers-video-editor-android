@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="share_target">Монтировать в Reader\'s Video Editor</string>
+    <string name="open_file">открыть видео или запись</string>
+    <string name="action_ok">ок</string>
+    <string name="action_cancel">отмена</string>
+    <string name="today">сегодня</string>
+    <string name="yesterday">вчера</string>
+    <string name="theme_dark">белое на чёрном</string>
+    <string name="theme_light">чёрное на белом</string>
+    <string name="theme_system">как телефон</string>
+    <string name="theme_lavande">лаванда</string>
+    <string name="theme_sauge">шалфей</string>
+    <string name="theme_nordique">северный</string>
+    <string name="theme_terracotta">терракота</string>
+    <string name="theme_coquette">кокетка</string>
+    <string name="theme_militante">активистка</string>
+    <string name="theme_torride">знойный</string>
+    <string name="theme_nature">природа</string>
+</resources>

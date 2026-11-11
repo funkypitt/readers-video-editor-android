@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="share_target">Monter avec Reader\'s Video Editor</string>
+    <string name="open_file">ouvrir une vidéo ou un enregistrement</string>
+    <string name="action_ok">ok</string>
+    <string name="action_cancel">annuler</string>
+    <string name="today">aujourd\'hui</string>
+    <string name="yesterday">hier</string>
+    <string name="theme_dark">blanc sur noir</string>
+    <string name="theme_light">noir sur blanc</string>
+    <string name="theme_system">comme le téléphone</string>
+    <string name="theme_lavande">lavande</string>
+    <string name="theme_sauge">sauge</string>
+    <string name="theme_nordique">nordique</string>
+    <string name="theme_terracotta">terracotta</string>
+    <string name="theme_coquette">coquette</string>
+    <string name="theme_militante">militante</string>
+    <string name="theme_torride">torride</string>
+    <string name="theme_nature">nature</string>
+</resources>

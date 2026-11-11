@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">Reader\'s Video Editor</string>
+    <string name="share_target">Edit with Reader\'s Video Editor</string>
+    <string name="open_file">open a video or a recording</string>
+    <string name="action_ok">ok</string>
+    <string name="action_cancel">cancel</string>
+    <string name="today">today</string>
+    <string name="yesterday">yesterday</string>
+    <string name="theme_dark">white on black</string>
+    <string name="theme_light">black on white</string>
+    <string name="theme_system">as the phone</string>
+    <string name="theme_lavande">lavender</string>
+    <string name="theme_sauge">sage</string>
+    <string name="theme_nordique">nordic</string>
+    <string name="theme_terracotta">terracotta</string>
+    <string name="theme_coquette">coquette</string>
+    <string name="theme_militante">activist</string>
+    <string name="theme_torride">sultry</string>
+    <string name="theme_nature">nature</string>
+</resources>
