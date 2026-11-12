@@ -57,8 +57,8 @@ import kotlinx.coroutines.withContext
 
 /**
  * The workshop: the page of a transcribed project, the highlighter, and what the edit comes to.
- * Marking a passage is two touches — its first word, then its last — never a drag: the finger
- * hides what it aims at, and the page must scroll freely under it.
+ * A passage is selected as text is anywhere on the phone — hold a word, pull the two handles —
+ * then marked or erased with the buttons that take the toolbar's first row meanwhile.
  */
 @Composable
 fun WorkshopScreen(activity: MainActivity, p: Project) {
@@ -96,7 +96,7 @@ private fun Workshop(activity: MainActivity, p: Project, ws: Workshop) {
         delay(300)
         withContext(Dispatchers.IO) { runCatching { ws.save() } }
     }
-    BackHandler(enabled = ws.anchor != null) { ws.anchor = null }
+    BackHandler(enabled = ws.sel != null) { ws.sel = null }
 
     // The source, played under the page; paused when the app goes to the background.
     val ctx = LocalContext.current
@@ -121,7 +121,7 @@ private fun Workshop(activity: MainActivity, p: Project, ws: Workshop) {
         val shown = visible.any { it.index == heardParagraph } && visible.lastOrNull()?.index != heardParagraph
         if (!shown) { following = true; runCatching { list.animateScrollToItem(heardParagraph) }; following = false }
     }
-    val onWord: (Int) -> Unit = { i -> if (ws.tool == Tool.LISTEN) playback.playFrom(ws.tokens[i].start) else ws.touch(i) }
+    val onWord: (Int) -> Unit = { i -> playback.playFrom(ws.tokens[i].start) }
     val onTime: (Int) -> Unit = { i -> playback.playFrom(ws.tokens[i].start) }
     val playEdit: () -> Unit = { ws.cuts?.takeIf { it.isNotEmpty() }?.let { playback.playEdit(it) } }
 
@@ -137,7 +137,7 @@ private fun Workshop(activity: MainActivity, p: Project, ws: Workshop) {
                     Column(Modifier.width(side).fillMaxHeight().verticalScroll(rememberScrollState())) {
                         if (p.hasVideo) Picture(playback, p.width, p.height, maxHeight = tall * 0.45f)
                         PlayerControls(playback, !ws.cuts.isNullOrEmpty(), playEdit)
-                        if (!ExportPanel(p)) Toolbar(ws, onProduce = { sheet = true })
+                        if (!ExportPanel(p)) Toolbar(ws, onListen = onWord, onProduce = { sheet = true })
                     }
                     PageView(ws, list, playing = heard, modifier = Modifier.weight(1f).fillMaxHeight(), onWord = onWord, onTime = onTime)
                 }
@@ -147,7 +147,7 @@ private fun Workshop(activity: MainActivity, p: Project, ws: Workshop) {
                     PlayerControls(playback, !ws.cuts.isNullOrEmpty(), playEdit)
                     Rule()
                     PageView(ws, list, playing = heard, modifier = Modifier.weight(1f), onWord = onWord, onTime = onTime)
-                    if (!ExportPanel(p)) Toolbar(ws, onProduce = { sheet = true })
+                    if (!ExportPanel(p)) Toolbar(ws, onListen = onWord, onProduce = { sheet = true })
                 }
             }
         }
@@ -168,30 +168,29 @@ private fun Workshop(activity: MainActivity, p: Project, ws: Workshop) {
 }
 
 /**
- * Always at the foot of the page: what the highlighter marks, the three tools, undo and redo,
- * and the button that produces the edit, with its length.
+ * Always at the foot of the page: what the highlighter marks (or, while a passage is selected,
+ * what to do with it), undo and redo, and the button that produces the edit, with its length.
  */
 @Composable
-private fun Toolbar(ws: Workshop, onProduce: () -> Unit) {
+private fun Toolbar(ws: Workshop, onListen: (Int) -> Unit, onProduce: () -> Unit) {
     val colors = LocalColors.current
     Column(Modifier.fillMaxWidth().background(colors.bg).padding(horizontal = if (colors.tiles) 6.dp else 0.dp, vertical = 2.dp)) {
         Rule()
-        if (ws.anchor != null) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Small(stringResource(if (ws.tool == Tool.ERASE) R.string.pick_last_erase else R.string.pick_last),
-                    Modifier.weight(1f).padding(horizontal = rowPadH, vertical = 10.dp), color = colors.fg, maxLines = 2)
-                Seg(stringResource(R.string.action_cancel), active = false, modifier = Modifier.weight(0.4f)) { ws.anchor = null }
+        val sel = ws.sel
+        if (sel != null) {
+            Row(Modifier.fillMaxWidth()) {
+                Seg(stringResource(R.string.tool_highlight), active = !ws.allMarked(sel), modifier = Modifier.weight(1f), enabled = !ws.allMarked(sel)) { ws.markSelected() }
+                Seg(stringResource(R.string.tool_erase), active = false, modifier = Modifier.weight(1f), enabled = ws.anyMarked(sel)) { ws.eraseSelected() }
+                Seg(stringResource(R.string.tool_listen), active = false, modifier = Modifier.weight(1f)) { onListen(sel.first) }
+                Seg("✕", active = false, modifier = Modifier.weight(0.5f), spoken = stringResource(R.string.action_cancel)) { ws.sel = null }
             }
         } else {
+            if (ws.ranges.isEmpty()) Small(stringResource(R.string.select_hint),
+                Modifier.fillMaxWidth().padding(horizontal = rowPadH, vertical = 8.dp), maxLines = 4)
             Row(Modifier.fillMaxWidth()) {
                 Seg(stringResource(R.string.mode_keep), ws.mode == Mode.KEEP, Modifier.weight(1f)) { ws.mode = Mode.KEEP }
                 Seg(stringResource(R.string.mode_cut), ws.mode == Mode.CUT, Modifier.weight(1f)) { ws.mode = Mode.CUT }
             }
-        }
-        Row(Modifier.fillMaxWidth()) {
-            Seg(stringResource(R.string.tool_listen), ws.tool == Tool.LISTEN, Modifier.weight(1f)) { ws.anchor = null; ws.tool = Tool.LISTEN }
-            Seg(stringResource(R.string.tool_highlight), ws.tool == Tool.HIGHLIGHT, Modifier.weight(1f)) { ws.anchor = null; ws.tool = Tool.HIGHLIGHT }
-            Seg(stringResource(R.string.tool_erase), ws.tool == Tool.ERASE, Modifier.weight(1f)) { ws.anchor = null; ws.tool = Tool.ERASE }
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Seg(stringResource(R.string.undo), false, Modifier.weight(1f), enabled = ws.canUndo) { ws.undo() }

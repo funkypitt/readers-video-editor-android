@@ -9,7 +9,7 @@ no account, and nothing is sent anywhere.
 
 ## Key points
 
-- Two touches mark a passage: its first word, then its last. The page scrolls freely; nothing hides under the finger.
+- A passage is selected as text is anywhere on the phone: hold a word, pull the two handles, then mark it, erase it or listen to it. A touch on a word plays from there.
 - Transcription on the phone (whisper.cpp), in pieces of five minutes: stopped or interrupted, it picks up where it was.
 - Slow rather than sent away: minutes for every ten minutes of recording, depending on the phone, more for the high quality.
 - Cutting by whole sentences is the most precise; within a sentence a cut can fall a few tenths of a second off.

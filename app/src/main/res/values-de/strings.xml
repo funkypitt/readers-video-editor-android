@@ -93,8 +93,7 @@
     <string name="produce">erstellen</string>
     <string name="edit_length">Schnitt: %1$s</string>
     <string name="edit_empty">nichts markiert</string>
-    <string name="pick_last">Tippen Sie jetzt auf das letzte Wort der Stelle.</string>
-    <string name="pick_last_erase">Tippen Sie jetzt auf das letzte zu löschende Wort.</string>
+    <string name="select_hint">Tippen Sie auf ein Wort, um ab dort zu hören. Halten Sie ein Wort gedrückt und ziehen Sie dann die beiden Griffe, um eine Stelle auszuwählen.</string>
     <string name="no_words">(ohne Worte, %1$d s)</string>
     <string name="back_5">−5 s</string>
     <string name="forward_10">+10 s</string>

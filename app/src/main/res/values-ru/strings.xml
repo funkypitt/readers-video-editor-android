@@ -93,8 +93,7 @@
     <string name="produce">создать</string>
     <string name="edit_length">монтаж: %1$s</string>
     <string name="edit_empty">ничего не отмечено</string>
-    <string name="pick_last">Теперь коснитесь последнего слова фрагмента.</string>
-    <string name="pick_last_erase">Теперь коснитесь последнего слова, которое нужно стереть.</string>
+    <string name="select_hint">Коснитесь слова, чтобы слушать с этого места. Удерживайте слово, затем потяните два маркера, чтобы выбрать фрагмент.</string>
     <string name="no_words">(без слов, %1$d с)</string>
     <string name="back_5">−5 с</string>
     <string name="forward_10">+10 с</string>

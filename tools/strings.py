@@ -745,21 +745,13 @@ T = {
         "pt": 'nada marcado',
         "ru": 'ничего не отмечено',
     },
-    "pick_last": {
-        "en": 'Now touch the last word of the passage.',
-        "fr": 'Touchez maintenant le dernier mot du passage.',
-        "de": 'Tippen Sie jetzt auf das letzte Wort der Stelle.',
-        "es": 'Toque ahora la última palabra del pasaje.',
-        "pt": 'Toque agora na última palavra da passagem.',
-        "ru": 'Теперь коснитесь последнего слова фрагмента.',
-    },
-    "pick_last_erase": {
-        "en": 'Now touch the last word to erase.',
-        "fr": 'Touchez maintenant le dernier mot à effacer.',
-        "de": 'Tippen Sie jetzt auf das letzte zu löschende Wort.',
-        "es": 'Toque ahora la última palabra que borrar.',
-        "pt": 'Toque agora na última palavra a apagar.',
-        "ru": 'Теперь коснитесь последнего слова, которое нужно стереть.',
+    "select_hint": {
+        "en": 'Touch a word to listen from there. Hold a word, then pull the two handles, to choose a passage.',
+        "fr": 'Touchez un mot pour écouter à partir de là. Appuyez longuement sur un mot, puis tirez les deux poignées, pour choisir un passage.',
+        "de": 'Tippen Sie auf ein Wort, um ab dort zu hören. Halten Sie ein Wort gedrückt und ziehen Sie dann die beiden Griffe, um eine Stelle auszuwählen.',
+        "es": 'Toque una palabra para escuchar desde ahí. Mantenga pulsada una palabra y luego arrastre los dos tiradores para elegir un pasaje.',
+        "pt": 'Toque numa palavra para ouvir a partir daí. Mantenha uma palavra premida e depois arraste as duas pegas para escolher uma passagem.',
+        "ru": 'Коснитесь слова, чтобы слушать с этого места. Удерживайте слово, затем потяните два маркера, чтобы выбрать фрагмент.',
     },
     "no_words": {
         "en": '(without words, %1$d s)',

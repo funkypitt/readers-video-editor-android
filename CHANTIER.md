@@ -323,16 +323,21 @@ De haut en bas, en portrait :
    « (sans paroles, 4 s) » qu'on peut surligner comme un mot ; le mot en cours de lecture est souligné.
 4. **Barre d'outils**, toujours visible en bas :
    - « Je surligne : **ce que je garde** | ce que je coupe » (segmenté, comme le desktop) ;
-   - trois outils, un seul actif, libellés en toutes lettres : **Écouter** (toucher un mot =
-     lire à partir de là), **Surligner**, **Effacer** ;
+   - pendant qu'un passage est sélectionné, cette première ligne devient ses actions :
+     **Surligner**, **Effacer**, **Écouter** (à partir du début du passage), ✕ ;
    - Annuler, Rétablir ;
    - « Montage de 1:23 » (durée calculée) et le bouton plein **« Produire »**.
 
-**Le geste de surlignage** (Surligner et Effacer) : toucher le premier mot, puis le dernier.
-Après le premier appui, le mot est encadré et une ligne d'aide au-dessus de la barre dit
-« Touchez le dernier mot du passage » avec « Annuler ». Le même mot deux fois = ce mot seul.
-Pas de glisser, pas d'appui long : le doigt cache ce qu'il vise, et la page doit défiler
-librement sous lui.
+**Le geste de surlignage** (depuis la 0.1.2 ; le geste d'origine, « toucher le premier mot
+puis le dernier », s'est révélé peu commode à l'essai) : la sélection de texte du téléphone.
+Un appui court sur un mot = écouter à partir de là. Un appui long sélectionne le mot ; sans
+lever le doigt on peut l'étendre ; deux poignées sous les extrémités se tirent pour les
+déplacer (la poignée pend sous la ligne, le doigt ne cache donc pas ce qu'il vise) ; près du
+haut ou du bas de la page, celle-ci défile toute seule. Un appui ailleurs, ✕ ou Retour lâche
+la sélection. Tant que rien n'est surligné, une ligne d'aide au-dessus de la barre le dit.
+Réalisation : un seul `pointerInput` sur la page, à la passe `Initial` (avant la liste, qui
+sinon défilerait), les paragraphes à l'écran inscrits dans une table (`Sheet`) pour trouver
+le mot sous un point et dessiner les poignées par-dessus la liste.
 
 **Réalisation de la page** : `LazyColumn` d'un élément par paragraphe ; chaque paragraphe
 est un `Text` sur une `AnnotatedString` construite depuis les jetons (une table
@@ -653,3 +658,4 @@ service avec vidéos) attend son retour et se fait d'après les fiches `referenc
 | 2026-11-11 | J8 | Variante privée : `Fetcher` (yt-dlp, mise à jour au plus une fois par jour avant de chercher, reconnaissance des avertissements de YouTube), `Mux` (image H.264 et son AAC assemblés par `MediaMuxer`, sans ffmpeg), `RemoteUi` (champ d'adresse) et textes dans `src/prive` seulement (`tools/strings.py` table `PRIVE`), alias de partage `text/plain` dans le manifeste privé, tâche `FETCH` du service (dossier réservé puis supprimé en cas d'échec). **Correction tirée de l'essai** : le yt-dlp livré (2025.11.12) était refusé par YouTube avec de simples avertissements, non reconnus → mise à jour quotidienne préalable (2026.11.04 obtenue). Écart au plan : après le téléchargement, le projet **attend sur sa page** au lieu d'enchaîner la transcription, pour qu'on choisisse la langue (une vidéo anglaise sur un téléphone français serait sinon traduite). Vérifié : YouTube 1080p en deux pistes assemblées (60 s, H.264 1920×1080 + AAC, 52 s de téléchargement) ; X par partage d'un texte contenant l'adresse (52 s de vidéo en 15 s) ; vidéo YouTube parlée téléchargée puis transcrite (117 mots justes) ; deux vidéos musicales → « aucune parole », confirmé par le jumeau sur le poste. **Preuve n° 3** : APK public sans `libpython`/yt-dlp et sans aucun texte nommant YouTube ou X. |
 | 2026-11-11 | J9 | Réglages (thème, police, taille, alignement, vibration ; langue et qualité des nouveaux projets ; modèles présents avec taille et « supprimer », ou « gardé par une autre app Reader's » ; en privé le téléchargeur de vidéos, sa version et « le mettre à jour » ; à propos : version, licence, code source). Boutons à symbole (▶ ❚❚ …) lus par TalkBack (« lire », « pause », « chargement »), rôle bouton et état choisi sur la barre d'outils. Icône et bannière (`store-icon`, `store-banner`) dans `docs/` et `fastlane/`, README (bannière, description, points-clés, construction), `PRIVACY.md` / `.fr.md`, fiches fastlane en-US et fr-FR (résumé ≤ 80 caractères). 181 textes en six langues, aucun en dur. **Épreuve des six langues** (accueil + atelier, variante privée qui contient tous les textes) : aucun reste d'anglais ; **trois défauts trouvés et corrigés** : (1) les messages d'erreur étaient enregistrés en toutes lettres, donc figés dans la langue du moment → codes gardés avec le projet, textes écrits à l'affichage (`ui/ErrorText.kt`) ; (2) une vidéo sans parole proposait « réessayer » et « reprendre la transcription » sans fin → état « aucune parole entendue », ni l'un ni l'autre ; (3) libellés tronqués en allemand et en russe → raccourcis. La version publique refuse de s'installer par-dessus la privée (code 1 contre 1001), comme prévu. |
 | 2026-11-11 | J10 | `assemblePriveRelease` → `gallaz-sign --release-only` → **`~/kDrive/apk/ReadersVideoEditor-prive-v0.1.0.apk`** (66,7 Mo, versionCode 1001, signature v3 clé gallaz b9c722e0, non déboguable ; au-dessus des 50 Mo du bot Telegram : kDrive seulement). L'APK signé lui-même éprouvé sur l'émulateur x86_64 : ouverture, téléchargement du modèle, transcription, surlignage, export en 3,2 s. **Non éprouvé : la partie arm64, et toute vitesse sur un vrai téléphone.** Ajout en cours de route, à la demande de Pierre : mise à jour régulière de yt-dlp (au plus une fois par jour avant de chercher, à nouveau sur refus, à la main dans les réglages, affichée pendant qu'elle se fait). Arrêt ici : **rien n'est publié** (dépôt toujours privé, ni F-Droid, ni site, ni Play) en attendant l'essai de Pierre. |
+| 2026-11-12 | 0.1.2 | Retour de Pierre : le geste en deux appuis est peu ergonomique, il veut du « standard ». Remplacé par la sélection de texte du téléphone (appui long, glisser, deux poignées, défilement automatique au bord), actions Surligner / Effacer / Écouter / ✕ à la place de la ligne des modes pendant la sélection ; les trois outils disparaissent, l'appui court écoute toujours. Éprouvé sur l'émulateur `rve` avec un projet fabriqué (312 mots, voix de synthèse) : appui long + glisser, poignée tirée jusqu'au bord (la page défile), surligner, sélection dans du surligné, effacer, appui court. **Pas éprouvé sur un vrai téléphone.** |

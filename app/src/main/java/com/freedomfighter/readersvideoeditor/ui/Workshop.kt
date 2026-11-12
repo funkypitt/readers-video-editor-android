@@ -15,7 +15,6 @@ import org.json.JSONObject
 import java.io.File
 
 enum class Mode { KEEP, CUT }
-enum class Tool { LISTEN, HIGHLIGHT, ERASE }
 
 /**
  * The tokens of a transcribed project, its paragraphs, and what the person highlighted on them.
@@ -34,9 +33,8 @@ class Workshop(
 ) {
     var ranges by mutableStateOf<List<IntRange>>(emptyList()); private set
     var mode by mutableStateOf(Mode.KEEP)
-    var tool by mutableStateOf(Tool.HIGHLIGHT)
-    /** The first word of a passage being marked, waiting for its last word. */
-    var anchor by mutableStateOf<Int?>(null)
+    /** The passage selected on the page (first word..last word), waiting to be marked or erased. */
+    var sel by mutableStateOf<IntRange?>(null)
     var fade by mutableStateOf(C.FADE_DEFAULT)
     var imageFade by mutableStateOf(true)
     var square by mutableStateOf(false)
@@ -57,15 +55,14 @@ class Workshop(
     /** Paragraph [k] as the token indices [first, end). */
     fun paragraph(k: Int): IntRange = paragraphs[k] until (if (k + 1 < paragraphs.size) paragraphs[k + 1] else tokens.size)
 
-    /** A word touched with the highlighter or the eraser: the first of a passage, or its last. */
-    fun touch(i: Int) {
-        if (tool == Tool.LISTEN) return
-        val a = anchor
-        if (a == null) { anchor = i; return }
-        anchor = null
-        val range = minOf(a, i)..maxOf(a, i)
-        apply(if (tool == Tool.HIGHLIGHT) Cuts.cleanRanges(ranges + listOf(range), tokens.size) else subtract(ranges, range))
-    }
+    /** Highlights the selected passage, and lets go of the selection. */
+    fun markSelected() { val r = sel ?: return; sel = null; apply(Cuts.cleanRanges(ranges + listOf(r), tokens.size)) }
+
+    /** Takes the highlighter's mark off the selected passage, and lets go of the selection. */
+    fun eraseSelected() { val r = sel ?: return; sel = null; apply(subtract(ranges, r)) }
+
+    fun anyMarked(r: IntRange) = r.any { isMarked(it) }
+    fun allMarked(r: IntRange) = r.all { isMarked(it) }
 
     private fun subtract(rs: List<IntRange>, cut: IntRange): List<IntRange> {
         val out = ArrayList<IntRange>()
