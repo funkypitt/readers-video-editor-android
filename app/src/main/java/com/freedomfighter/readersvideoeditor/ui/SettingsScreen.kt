@@ -67,6 +67,7 @@ fun SettingsScreen(activity: MainActivity) {
                     prefs.setAlign(if (s.align == Align.LEFT) Align.CENTER else Align.LEFT)
                 }
                 TextRow(stringResource(R.string.haptics_row, stringResource(if (s.haptics) R.string.yes else R.string.no))) { prefs.setHaptics(!s.haptics) }
+                TextRow(stringResource(R.string.gesture_row), secondary = stringResource(if (s.twoTouches) R.string.gesture_two else R.string.gesture_handles)) { prefs.setTwoTouches(!s.twoTouches) }
 
                 Small(stringResource(R.string.new_projects_header), Modifier.padding(horizontal = rowPadH).padding(top = 22.dp, bottom = 4.dp))
                 TextRow(stringResource(R.string.default_quality_row, qualityName(ctx, s.model))) { menu = "quality" }

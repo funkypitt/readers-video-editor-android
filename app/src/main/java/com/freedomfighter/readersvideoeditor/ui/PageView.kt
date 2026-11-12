@@ -119,6 +119,8 @@ fun PageView(
     ws: Workshop,
     state: LazyListState,
     playing: Int,
+    /** The phone's text selection (hold, handles); false: touches only, the screen makes passages of them. */
+    handles: Boolean,
     modifier: Modifier = Modifier,
     onWord: (Int) -> Unit,
     onTime: (Int) -> Unit,
@@ -150,7 +152,7 @@ fun PageView(
     Box(
         modifier.clipToBounds()
             .onGloballyPositioned { sheet.root = it }
-            .pointerInput(ws) {
+            .pointerInput(ws, handles) {
                 val reach = 26.dp.toPx()
                 val radius = HANDLE.toPx()
                 // Which handle is under the finger: 1 the first word's, 2 the last word's, 0 none.
@@ -188,7 +190,7 @@ fun PageView(
                     }
                     val wasScrolling = state.isScrollInProgress
                     var outcome = 0 // 0: held, 1: a touch, 2: moved away (the list scrolls) or given up
-                    withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                    withTimeoutOrNull(if (handles) viewConfiguration.longPressTimeoutMillis else 60_000L) {
                         while (true) {
                             val c = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id }
                             if (c == null) { outcome = 2; break }
@@ -199,7 +201,7 @@ fun PageView(
                     when (outcome) {
                         1 -> if (ws.sel != null) ws.sel = null
                              else if (!wasScrolling) sheet.tokenAt(down.position, strict = true).let { if (it >= 0) onWord(it) }
-                        0 -> {
+                        0 -> if (handles) {
                             val t = sheet.tokenAt(down.position, strict = true)
                             if (t < 0) return@awaitEachGesture
                             tick()
@@ -271,7 +273,8 @@ private fun Paragraph(ws: Workshop, sheet: Sheet, k: Int, range: IntRange, playi
     }
     // The part of the selection in this paragraph: the others are not restyled when it moves.
     val sel = ws.sel?.let { s -> (maxOf(s.first, range.first)..minOf(s.last, range.last)).takeIf { !it.isEmpty() } }
-    val styled: AnnotatedString = remember(laid, ws.version, ws.mode, sel, playing, colors) {
+    val anchor = ws.anchor?.takeIf { it in range }
+    val styled: AnnotatedString = remember(laid, ws.version, ws.mode, sel, anchor, playing, colors) {
         buildAnnotatedString {
             append(laid.text)
             val cut = ws.mode == Mode.CUT
@@ -292,6 +295,7 @@ private fun Paragraph(ws: Workshop, sheet: Sheet, k: Int, range: IntRange, playi
                     val wash = if (marked && !cut) colors.accent.copy(alpha = 0.55f) else colors.fg.copy(alpha = 0.2f)
                     addStyle(SpanStyle(background = wash), s.first, if (next && i + 1 in sel) laid.spans[n + 1].first else s.last + 1)
                 }
+                if (anchor == i) addStyle(SpanStyle(background = colors.accent.copy(alpha = 0.45f), color = colors.fg), s.first, s.last + 1)
                 if (playing == i) addStyle(SpanStyle(textDecoration = if (cut && marked) TextDecoration.combine(listOf(TextDecoration.Underline, TextDecoration.LineThrough)) else TextDecoration.Underline), s.first, s.last + 1)
             }
         }

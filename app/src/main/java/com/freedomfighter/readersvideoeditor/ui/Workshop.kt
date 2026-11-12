@@ -15,6 +15,7 @@ import org.json.JSONObject
 import java.io.File
 
 enum class Mode { KEEP, CUT }
+enum class Tool { LISTEN, HIGHLIGHT, ERASE }
 
 /**
  * The tokens of a transcribed project, its paragraphs, and what the person highlighted on them.
@@ -35,6 +36,9 @@ class Workshop(
     var mode by mutableStateOf(Mode.KEEP)
     /** The passage selected on the page (first word..last word), waiting to be marked or erased. */
     var sel by mutableStateOf<IntRange?>(null)
+    /** With the two-touch gesture: the tool in hand, and the first word touched, waiting for the last. */
+    var tool by mutableStateOf(Tool.HIGHLIGHT)
+    var anchor by mutableStateOf<Int?>(null)
     var fade by mutableStateOf(C.FADE_DEFAULT)
     var imageFade by mutableStateOf(true)
     var square by mutableStateOf(false)
@@ -54,6 +58,16 @@ class Workshop(
 
     /** Paragraph [k] as the token indices [first, end). */
     fun paragraph(k: Int): IntRange = paragraphs[k] until (if (k + 1 < paragraphs.size) paragraphs[k + 1] else tokens.size)
+
+    /** The two-touch gesture: a word touched with the highlighter or the eraser, the first of a passage or its last. */
+    fun touch(i: Int) {
+        if (tool == Tool.LISTEN) return
+        val a = anchor
+        if (a == null) { anchor = i; return }
+        anchor = null
+        val range = minOf(a, i)..maxOf(a, i)
+        apply(if (tool == Tool.HIGHLIGHT) Cuts.cleanRanges(ranges + listOf(range), tokens.size) else subtract(ranges, range))
+    }
 
     /** Highlights the selected passage, and lets go of the selection. */
     fun markSelected() { val r = sel ?: return; sel = null; apply(Cuts.cleanRanges(ranges + listOf(r), tokens.size)) }

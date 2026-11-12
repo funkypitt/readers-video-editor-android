@@ -95,6 +95,11 @@
     <string name="edit_length">the edit: %1$s</string>
     <string name="edit_empty">nothing marked</string>
     <string name="select_hint">Touch a word to listen from there. Hold a word, then pull the two handles, to choose a passage.</string>
+    <string name="pick_last">Now touch the last word of the passage.</string>
+    <string name="pick_last_erase">Now touch the last word to erase.</string>
+    <string name="gesture_row">choosing a passage</string>
+    <string name="gesture_handles">hold a word, then pull the handles</string>
+    <string name="gesture_two">touch the first word, then the last</string>
     <string name="no_words">(without words, %1$d s)</string>
     <string name="back_5">−5 s</string>
     <string name="forward_10">+10 s</string>

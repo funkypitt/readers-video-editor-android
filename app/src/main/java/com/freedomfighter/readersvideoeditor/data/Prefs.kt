@@ -18,6 +18,8 @@ data class Settings(
     val textSize: TextSize = TextSize.MEDIUM,
     val align: Align = Align.LEFT,
     val haptics: Boolean = true,
+    /** A passage is chosen by touching its first word then its last, instead of the phone's text selection. */
+    val twoTouches: Boolean = false,
     /** The transcription model a new project starts with: "normal" or "high" (see Models.byKey). */
     val model: String = "normal",
     /** When yt-dlp was last brought up to date, in the build that has one. */
@@ -37,6 +39,7 @@ class Prefs(context: Context) {
         textSize = enumOr(sp.getString("text_size", null), TextSize.MEDIUM),
         align = enumOr(sp.getString("align", null), Align.LEFT),
         haptics = sp.getBoolean("haptics", true),
+        twoTouches = sp.getBoolean("two_touches", false),
         model = sp.getString("model", "normal") ?: "normal",
         ytdlpUpdated = sp.getLong("ytdlp_updated", 0),
     )
@@ -49,6 +52,7 @@ class Prefs(context: Context) {
     fun setTextSize(t: TextSize) = sp.edit().putString("text_size", t.name).apply()
     fun setAlign(a: Align) = sp.edit().putString("align", a.name).apply()
     fun setHaptics(v: Boolean) = sp.edit().putBoolean("haptics", v).apply()
+    fun setTwoTouches(v: Boolean) = sp.edit().putBoolean("two_touches", v).apply()
     fun setModel(v: String) = sp.edit().putString("model", v).apply()
     fun setYtdlpUpdated(at: Long) = sp.edit().putLong("ytdlp_updated", at).apply()
 
