@@ -20,7 +20,8 @@ object Fetcher {
     const val AVAILABLE = true
     private const val TAG = "ReadersVideoEditor"
 
-    data class Fetched(val file: File, val title: String)
+    /** [videoKey]: the video's id on YouTube, to ask SponsorBlock about; null when from elsewhere. */
+    data class Fetched(val file: File, val title: String, val videoKey: String? = null)
 
     @Volatile private var ready = false
 
@@ -71,7 +72,8 @@ object Fetcher {
         }
         directory.listFiles { f -> f.name.endsWith(".part") || f.name.endsWith(".ytdl") }?.forEach { it.delete() }
         if (cancelled()) { target.delete(); return null }
-        return Fetched(target, title)
+        val videoKey = info.optString("id").takeIf { it.isNotBlank() && info.optString("extractor_key").equals("Youtube", ignoreCase = true) }
+        return Fetched(target, title, videoKey)
     }
 
     private data class Plan(val split: Boolean, val progressiveHeight: Int, val videoHeight: Int)

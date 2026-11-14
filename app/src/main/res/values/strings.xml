@@ -191,4 +191,15 @@
     <string name="cd_waiting">loading</string>
     <string name="state_no_speech">no speech heard</string>
     <string name="phase_update">updating the video fetcher…</string>
+    <string name="ads_bar_hint">nothing is cut until you choose</string>
+    <string name="ads_cut_all">cut them all</string>
+    <string name="ads_review">review</string>
+    <string name="ads_dismiss">dismiss</string>
+    <string name="ad_looks">Looks like an ad</string>
+    <string name="ad_cut">cut</string>
+    <string name="ad_keep">keep</string>
+    <plurals name="ads_found">
+        <item quantity="one">%1$d passage looks like an ad</item>
+        <item quantity="other">%1$d passages look like ads</item>
+    </plurals>
 </resources>

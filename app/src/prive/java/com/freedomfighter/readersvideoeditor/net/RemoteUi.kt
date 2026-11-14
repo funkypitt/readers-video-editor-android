@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,7 +55,25 @@ object RemoteUi {
             secondary = version.take(10) + " · " + stringResource(if (updating) R.string.ytdlp_updating else R.string.ytdlp_update),
             onClick = if (updating) null else ({ updating = true }),
         )
+        // SponsorBlock: on by default; what it is told, said under the row.
+        val prefs = (ctx.applicationContext as com.freedomfighter.readersvideoeditor.App).prefs
+        val on = prefs.settings.collectAsState().value.skipLookup
+        com.freedomfighter.readersvideoeditor.ui.TextRow(
+            stringResource(R.string.skip_row),
+            secondary = stringResource(if (on) R.string.yes else R.string.no),
+            onClick = { prefs.setSkipLookup(!on) },
+        )
+        com.freedomfighter.readersvideoeditor.ui.Small(stringResource(R.string.skip_hint),
+            Modifier.padding(horizontal = rowPadH, vertical = 4.dp), maxLines = 8)
     }
+
+    /** What a proposed cut that came from SponsorBlock is called, by its kind. */
+    @Composable
+    fun skipLabel(category: String): String = stringResource(when (category) {
+        "selfpromo" -> R.string.skip_selfpromo
+        "interaction" -> R.string.skip_interaction
+        else -> R.string.skip_sponsor
+    })
 
     /** What went wrong, in the private build's words. */
     fun fetchError(context: android.content.Context, detail: String): String = context.getString(R.string.error_fetch, detail)

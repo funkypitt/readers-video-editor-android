@@ -1521,6 +1521,76 @@ T = {
         "pt": 'a atualizar o transferidor de vídeos…',
         "ru": 'обновление загрузчика видео…',
     },
+    "ads_bar_hint": {
+        "en": 'nothing is cut until you choose',
+        "fr": "rien n'est coupé sans votre accord",
+        "de": 'nichts wird ohne Ihre Wahl geschnitten',
+        "es": 'nada se corta hasta que usted elija',
+        "pt": 'nada é cortado até escolher',
+        "ru": 'ничего не вырезается без вашего выбора',
+    },
+    "ads_cut_all": {
+        "en": 'cut them all',
+        "fr": 'tout couper',
+        "de": 'alle schneiden',
+        "es": 'cortarlos todos',
+        "pt": 'cortar todos',
+        "ru": 'вырезать все',
+    },
+    "ads_review": {
+        "en": 'review',
+        "fr": 'examiner',
+        "de": 'durchsehen',
+        "es": 'revisar',
+        "pt": 'revisar',
+        "ru": 'обзор',
+    },
+    "ads_dismiss": {
+        "en": 'dismiss',
+        "fr": 'ignorer',
+        "de": 'verwerfen',
+        "es": 'descartar',
+        "pt": 'descartar',
+        "ru": 'отклонить',
+    },
+    "ad_looks": {
+        "en": 'Looks like an ad',
+        "fr": 'Ressemble à une publicité',
+        "de": 'Sieht nach Werbung aus',
+        "es": 'Parece publicidad',
+        "pt": 'Parece publicidade',
+        "ru": 'Похоже на рекламу',
+    },
+    "ad_cut": {
+        "en": 'cut',
+        "fr": 'couper',
+        "de": 'schneiden',
+        "es": 'cortar',
+        "pt": 'cortar',
+        "ru": 'вырезать',
+    },
+    "ad_keep": {
+        "en": 'keep',
+        "fr": 'garder',
+        "de": 'behalten',
+        "es": 'conservar',
+        "pt": 'manter',
+        "ru": 'оставить',
+    },
+}
+
+# Texts that change with a number: Android's quantities for each language.
+PLURALS = {
+    "ads_found": {
+        "en": {"one": '%1$d passage looks like an ad', "other": '%1$d passages look like ads'},
+        "fr": {"one": '%1$d passage ressemble à de la publicité', "many": '%1$d passages ressemblent à de la publicité',
+               "other": '%1$d passages ressemblent à de la publicité'},
+        "de": {"one": '%1$d Stelle sieht nach Werbung aus', "other": '%1$d Stellen sehen nach Werbung aus'},
+        "es": {"one": '%1$d pasaje parece publicidad', "many": '%1$d pasajes parecen publicidad', "other": '%1$d pasajes parecen publicidad'},
+        "pt": {"one": '%1$d trecho parece publicidade', "many": '%1$d trechos parecem publicidade', "other": '%1$d trechos parecem publicidade'},
+        "ru": {"one": '%1$d фрагмент похож на рекламу', "few": '%1$d фрагмента похожи на рекламу',
+               "many": '%1$d фрагментов похожи на рекламу', "other": '%1$d фрагмента похожи на рекламу'},
+    },
 }
 
 # The private build's own words (fetching from YouTube or X): written to src/prive/res, so the
@@ -1543,6 +1613,46 @@ PRIVE = {
     "ytdlp_update": {
         "en": 'bring it up to date', "fr": 'le mettre à jour', "de": 'aktualisieren', "es": 'actualizarlo',
         "pt": 'atualizá-lo', "ru": 'обновить',
+    },
+    "skip_sponsor": {
+        "en": 'Sponsor (SponsorBlock)',
+        "fr": 'Sponsor (SponsorBlock)',
+        "de": 'Sponsor (SponsorBlock)',
+        "es": 'Patrocinador (SponsorBlock)',
+        "pt": 'Patrocinador (SponsorBlock)',
+        "ru": 'Спонсор (SponsorBlock)',
+    },
+    "skip_selfpromo": {
+        "en": 'Self-promotion (SponsorBlock)',
+        "fr": 'Autopromotion (SponsorBlock)',
+        "de": 'Eigenwerbung (SponsorBlock)',
+        "es": 'Autopromoción (SponsorBlock)',
+        "pt": 'Autopromoção (SponsorBlock)',
+        "ru": 'Самореклама (SponsorBlock)',
+    },
+    "skip_interaction": {
+        "en": 'Reminder to subscribe (SponsorBlock)',
+        "fr": "Rappel de s'abonner (SponsorBlock)",
+        "de": 'Aufruf zum Abonnieren (SponsorBlock)',
+        "es": 'Recordatorio para suscribirse (SponsorBlock)',
+        "pt": 'Lembrete para se inscrever (SponsorBlock)',
+        "ru": 'Призыв подписаться (SponsorBlock)',
+    },
+    "skip_row": {
+        "en": 'ads (SponsorBlock)',
+        "fr": 'publicités (SponsorBlock)',
+        "de": 'Werbung (SponsorBlock)',
+        "es": 'publicidad (SponsorBlock)',
+        "pt": 'publicidade (SponsorBlock)',
+        "ru": 'реклама (SponsorBlock)',
+    },
+    "skip_hint": {
+        "en": "SponsorBlock is asked with only part of a fingerprint of the video's address: it cannot tell which video you are watching. The passages it knows are proposed as cuts; nothing is cut until you say so.",
+        "fr": "SponsorBlock n'est interrogé qu'avec une partie d'une empreinte de l'adresse de la vidéo : il ne peut pas savoir laquelle vous regardez. Les passages qu'il connaît sont proposés comme coupes ; rien n'est coupé sans votre accord.",
+        "de": 'SponsorBlock erhält nur einen Teil eines Fingerabdrucks der Videoadresse: Es kann nicht wissen, welches Video Sie ansehen. Die bekannten Stellen werden als Schnitte vorgeschlagen; geschnitten wird erst, wenn Sie es sagen.',
+        "es": 'A SponsorBlock solo se le envía una parte de una huella de la dirección del vídeo: no puede saber qué vídeo está viendo. Los pasajes que conoce se proponen como cortes; no se corta nada hasta que usted lo diga.',
+        "pt": 'O SponsorBlock recebe apenas parte de uma impressão digital do endereço do vídeo: não pode saber qual vídeo você está vendo. Os trechos que ele conhece são propostos como cortes; nada é cortado até você dizer.',
+        "ru": 'SponsorBlock получает лишь часть отпечатка адреса видео: он не может узнать, какое видео вы смотрите. Известные ему фрагменты предлагаются к вырезанию; ничего не вырезается без вашего согласия.',
     },
     "ytdlp_updating": {
         "en": 'updating…', "fr": 'mise à jour…', "de": 'wird aktualisiert …', "es": 'actualizando…',
@@ -1572,6 +1682,10 @@ def main():
             if missing:
                 raise SystemExit(f"{key}: missing {missing}")
             lines.append(f'    <string name="{key}">{esc(values[lang])}</string>')
+        for key, values in PLURALS.items():
+            lines.append(f'    <plurals name="{key}">')
+            lines += [f'        <item quantity="{q}">{esc(v)}</item>' for q, v in values[lang].items()]
+            lines.append('    </plurals>')
         lines += ["</resources>", ""]
         (d / "strings.xml").write_text("\n".join(lines), encoding="utf-8")
         d = res.parent.parent / "prive/res" / ("values" if lang == "en" else "values-" + lang)

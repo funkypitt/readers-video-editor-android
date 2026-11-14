@@ -6,5 +6,10 @@
     <string name="error_fetch">Das Video konnte nicht geladen werden: %1$s</string>
     <string name="ytdlp_row">Video-Lader</string>
     <string name="ytdlp_update">aktualisieren</string>
+    <string name="skip_sponsor">Sponsor (SponsorBlock)</string>
+    <string name="skip_selfpromo">Eigenwerbung (SponsorBlock)</string>
+    <string name="skip_interaction">Aufruf zum Abonnieren (SponsorBlock)</string>
+    <string name="skip_row">Werbung (SponsorBlock)</string>
+    <string name="skip_hint">SponsorBlock erhält nur einen Teil eines Fingerabdrucks der Videoadresse: Es kann nicht wissen, welches Video Sie ansehen. Die bekannten Stellen werden als Schnitte vorgeschlagen; geschnitten wird erst, wenn Sie es sagen.</string>
     <string name="ytdlp_updating">wird aktualisiert …</string>
 </resources>

@@ -10,5 +10,8 @@ object RemoteUi {
     @Composable
     fun SettingsRows() = Unit
 
+    @Composable
+    fun skipLabel(category: String): String = ""
+
     fun fetchError(context: android.content.Context, detail: String): String = detail
 }

@@ -6,5 +6,10 @@
     <string name="error_fetch">La vidéo n\'a pas pu être téléchargée : %1$s</string>
     <string name="ytdlp_row">téléchargeur de vidéos</string>
     <string name="ytdlp_update">le mettre à jour</string>
+    <string name="skip_sponsor">Sponsor (SponsorBlock)</string>
+    <string name="skip_selfpromo">Autopromotion (SponsorBlock)</string>
+    <string name="skip_interaction">Rappel de s\'abonner (SponsorBlock)</string>
+    <string name="skip_row">publicités (SponsorBlock)</string>
+    <string name="skip_hint">SponsorBlock n\'est interrogé qu\'avec une partie d\'une empreinte de l\'adresse de la vidéo : il ne peut pas savoir laquelle vous regardez. Les passages qu\'il connaît sont proposés comme coupes ; rien n\'est coupé sans votre accord.</string>
     <string name="ytdlp_updating">mise à jour…</string>
 </resources>

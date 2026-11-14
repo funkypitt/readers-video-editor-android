@@ -190,4 +190,16 @@
     <string name="cd_waiting">chargement</string>
     <string name="state_no_speech">aucune parole entendue</string>
     <string name="phase_update">mise à jour du téléchargeur de vidéos…</string>
+    <string name="ads_bar_hint">rien n\'est coupé sans votre accord</string>
+    <string name="ads_cut_all">tout couper</string>
+    <string name="ads_review">examiner</string>
+    <string name="ads_dismiss">ignorer</string>
+    <string name="ad_looks">Ressemble à une publicité</string>
+    <string name="ad_cut">couper</string>
+    <string name="ad_keep">garder</string>
+    <plurals name="ads_found">
+        <item quantity="one">%1$d passage ressemble à de la publicité</item>
+        <item quantity="many">%1$d passages ressemblent à de la publicité</item>
+        <item quantity="other">%1$d passages ressemblent à de la publicité</item>
+    </plurals>
 </resources>

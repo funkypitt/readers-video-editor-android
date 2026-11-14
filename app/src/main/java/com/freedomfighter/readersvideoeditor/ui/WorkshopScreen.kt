@@ -54,6 +54,10 @@ import com.freedomfighter.readersvideoeditor.data.Project
 import com.freedomfighter.readersvideoeditor.work.Prepare
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import com.freedomfighter.readersvideoeditor.net.RemoteSkips
+import com.freedomfighter.readersvideoeditor.net.RemoteUi
 import kotlinx.coroutines.withContext
 
 /**
@@ -130,6 +134,31 @@ private fun Workshop(activity: MainActivity, p: Project, ws: Workshop) {
     val onTime: (Int) -> Unit = { i -> playback.playFrom(ws.tokens[i].start) }
     val playEdit: () -> Unit = { ws.cuts?.takeIf { it.isNotEmpty() }?.let { playback.playEdit(it) } }
 
+    // Passages that look like advertisements. For a fetched video, its viewers' marks are asked
+    // for here too when they could not be had right after the fetch.
+    LaunchedEffect(p.id) {
+        val got = withContext(Dispatchers.IO) { runCatching { RemoteSkips.lookup(ctx, activity.app.projects.dir(p.id)) }.getOrDefault(false) }
+        if (got) ws.loadSuggestions()
+    }
+    val pending = remember(ws.version, ws.mode, ws.refusals) { ws.pending() }
+    val scope = rememberCoroutineScope()
+    val paragraphOf: (Suggestion) -> Int = { s -> ws.paragraphs.indexOfLast { it <= s.range.first }.coerceAtLeast(0) }
+    val review: () -> Unit = {
+        // To the next proposal below the top of the page, round to the first.
+        val top = list.firstVisibleItemIndex
+        val next = pending.map(paragraphOf).firstOrNull { it > top } ?: pending.firstOrNull()?.let(paragraphOf)
+        if (next != null) scope.launch { runCatching { list.animateScrollToItem(next) } }
+    }
+    val label: @Composable (Suggestion) -> String = { s -> if (s.remote) RemoteUi.skipLabel(s.category) else stringResource(R.string.ad_looks) }
+    val page: @Composable (Modifier) -> Unit = { m ->
+        Column(m) {
+            if (pending.isNotEmpty()) AdsBar(pending.size, onCutAll = { ws.accept(pending) }, onReview = review, onDismiss = { ws.refuse(pending) })
+            PageView(ws, list, playing = heard, handles = !twoTouches, modifier = Modifier.weight(1f).fillMaxWidth(),
+                pending = pending, labelOf = label, onAccept = { ws.accept(listOf(it)) }, onRefuse = { ws.refuse(listOf(it)) },
+                onWord = onWord, onTime = onTime)
+        }
+    }
+
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBars)) {
         ScreenTitle(p.name, onBack = { activity.nav.back() }, trailing = "⋯", onTrailing = { menu = "more" })
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
@@ -144,14 +173,14 @@ private fun Workshop(activity: MainActivity, p: Project, ws: Workshop) {
                         PlayerControls(playback, !ws.cuts.isNullOrEmpty(), playEdit)
                         if (!ExportPanel(p)) Toolbar(ws, twoTouches, onListen = listen, onProduce = { sheet = true })
                     }
-                    PageView(ws, list, playing = heard, handles = !twoTouches, modifier = Modifier.weight(1f).fillMaxHeight(), onWord = onWord, onTime = onTime)
+                    page(Modifier.weight(1f).fillMaxHeight())
                 }
             } else {
                 Column(Modifier.fillMaxSize()) {
                     if (p.hasVideo) Picture(playback, p.width, p.height, maxHeight = tall * 0.26f)
                     PlayerControls(playback, !ws.cuts.isNullOrEmpty(), playEdit)
                     Rule()
-                    PageView(ws, list, playing = heard, handles = !twoTouches, modifier = Modifier.weight(1f), onWord = onWord, onTime = onTime)
+                    page(Modifier.weight(1f))
                     if (!ExportPanel(p)) Toolbar(ws, twoTouches, onListen = listen, onProduce = { sheet = true })
                 }
             }
@@ -169,6 +198,28 @@ private fun Workshop(activity: MainActivity, p: Project, ws: Workshop) {
             MenuItem(stringResource(R.string.delete), stringResource(if (p.sourceCopied) R.string.delete_project_copied else R.string.delete_keeps_original)) {
                 activity.deleteProject(p.id)
             }), onDismiss = { menu = "" })
+    }
+}
+
+/**
+ * Over the page while passages look like advertisements: how many, that nothing is cut until
+ * the person says so, and the three answers for all of them at once.
+ */
+@Composable
+private fun AdsBar(count: Int, onCutAll: () -> Unit, onReview: () -> Unit, onDismiss: () -> Unit) {
+    val colors = LocalColors.current
+    val ctx = LocalContext.current
+    Column(Modifier.fillMaxWidth().background(colors.bg).padding(horizontal = if (colors.tiles) 6.dp else 0.dp, vertical = 2.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = rowPadH, vertical = 6.dp)) {
+            T(ctx.resources.getQuantityString(R.plurals.ads_found, count, count), size = LocalTypo.current.small * 1.2f, maxLines = 2)
+            Small(stringResource(R.string.ads_bar_hint), maxLines = 2)
+        }
+        Row(Modifier.fillMaxWidth()) {
+            Seg(stringResource(R.string.ads_cut_all), active = true, modifier = Modifier.weight(1.2f), onClick = onCutAll)
+            Seg(stringResource(R.string.ads_review), active = false, modifier = Modifier.weight(1f), onClick = onReview)
+            Seg(stringResource(R.string.ads_dismiss), active = false, modifier = Modifier.weight(1f), onClick = onDismiss)
+        }
+        Rule()
     }
 }
 

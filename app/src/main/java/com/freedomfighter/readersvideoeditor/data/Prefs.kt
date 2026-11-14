@@ -24,6 +24,8 @@ data class Settings(
     val model: String = "normal",
     /** When yt-dlp was last brought up to date, in the build that has one. */
     val ytdlpUpdated: Long = 0,
+    /** For a video fetched from an address: ask which passages its viewers marked as sponsor messages. */
+    val skipLookup: Boolean = true,
 )
 
 class Prefs(context: Context) {
@@ -42,6 +44,7 @@ class Prefs(context: Context) {
         twoTouches = sp.getBoolean("two_touches", false),
         model = sp.getString("model", "normal") ?: "normal",
         ytdlpUpdated = sp.getLong("ytdlp_updated", 0),
+        skipLookup = sp.getBoolean("skip_lookup", true),
     )
 
     private inline fun <reified E : Enum<E>> enumOr(name: String?, default: E): E =
@@ -54,6 +57,7 @@ class Prefs(context: Context) {
     fun setHaptics(v: Boolean) = sp.edit().putBoolean("haptics", v).apply()
     fun setTwoTouches(v: Boolean) = sp.edit().putBoolean("two_touches", v).apply()
     fun setModel(v: String) = sp.edit().putString("model", v).apply()
+    fun setSkipLookup(v: Boolean) = sp.edit().putBoolean("skip_lookup", v).apply()
     fun setYtdlpUpdated(at: Long) = sp.edit().putLong("ytdlp_updated", at).apply()
 
     /** One tap: the next theme, round and round — the two inks first, then the Plume palettes. */

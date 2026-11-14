@@ -190,4 +190,17 @@
     <string name="cd_waiting">загрузка</string>
     <string name="state_no_speech">речь не обнаружена</string>
     <string name="phase_update">обновление загрузчика видео…</string>
+    <string name="ads_bar_hint">ничего не вырезается без вашего выбора</string>
+    <string name="ads_cut_all">вырезать все</string>
+    <string name="ads_review">обзор</string>
+    <string name="ads_dismiss">отклонить</string>
+    <string name="ad_looks">Похоже на рекламу</string>
+    <string name="ad_cut">вырезать</string>
+    <string name="ad_keep">оставить</string>
+    <plurals name="ads_found">
+        <item quantity="one">%1$d фрагмент похож на рекламу</item>
+        <item quantity="few">%1$d фрагмента похожи на рекламу</item>
+        <item quantity="many">%1$d фрагментов похожи на рекламу</item>
+        <item quantity="other">%1$d фрагмента похожи на рекламу</item>
+    </plurals>
 </resources>

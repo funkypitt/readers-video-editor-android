@@ -190,4 +190,15 @@
     <string name="cd_waiting">wird geladen</string>
     <string name="state_no_speech">keine Sprache gehört</string>
     <string name="phase_update">Video-Lader wird aktualisiert …</string>
+    <string name="ads_bar_hint">nichts wird ohne Ihre Wahl geschnitten</string>
+    <string name="ads_cut_all">alle schneiden</string>
+    <string name="ads_review">durchsehen</string>
+    <string name="ads_dismiss">verwerfen</string>
+    <string name="ad_looks">Sieht nach Werbung aus</string>
+    <string name="ad_cut">schneiden</string>
+    <string name="ad_keep">behalten</string>
+    <plurals name="ads_found">
+        <item quantity="one">%1$d Stelle sieht nach Werbung aus</item>
+        <item quantity="other">%1$d Stellen sehen nach Werbung aus</item>
+    </plurals>
 </resources>

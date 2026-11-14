@@ -27,6 +27,7 @@ import com.freedomfighter.readersvideoeditor.export.ExportOptions
 import com.freedomfighter.readersvideoeditor.export.Exported
 import com.freedomfighter.readersvideoeditor.export.Exporter
 import com.freedomfighter.readersvideoeditor.net.Fetcher
+import com.freedomfighter.readersvideoeditor.net.RemoteSkips
 import com.freedomfighter.readersvideoeditor.net.RemoteUi
 import com.freedomfighter.readersvideoeditor.ui.Mode
 import com.freedomfighter.readersvideoeditor.ui.Workshop
@@ -191,6 +192,9 @@ class WorkService : Service() {
         }
         if (got == null || cancelled.get()) { dir.deleteRecursively(); return }
         withContext(Dispatchers.IO) { app.projects.fromFetched(job.projectId, got.file, got.title) }
+        // Which passages its viewers marked as sponsor messages: asked on the side, silent if it fails.
+        RemoteSkips.remember(dir, got.videoKey)
+        if (got.videoKey != null) { val ctx = applicationContext; kotlin.concurrent.thread(isDaemon = true) { runCatching { RemoteSkips.lookup(ctx, dir) } } }
         Live.fetched = job.projectId
     }
 

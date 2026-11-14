@@ -6,5 +6,10 @@
     <string name="error_fetch">Não foi possível transferir o vídeo: %1$s</string>
     <string name="ytdlp_row">transferidor de vídeos</string>
     <string name="ytdlp_update">atualizá-lo</string>
+    <string name="skip_sponsor">Patrocinador (SponsorBlock)</string>
+    <string name="skip_selfpromo">Autopromoção (SponsorBlock)</string>
+    <string name="skip_interaction">Lembrete para se inscrever (SponsorBlock)</string>
+    <string name="skip_row">publicidade (SponsorBlock)</string>
+    <string name="skip_hint">O SponsorBlock recebe apenas parte de uma impressão digital do endereço do vídeo: não pode saber qual vídeo você está vendo. Os trechos que ele conhece são propostos como cortes; nada é cortado até você dizer.</string>
     <string name="ytdlp_updating">a atualizar…</string>
 </resources>

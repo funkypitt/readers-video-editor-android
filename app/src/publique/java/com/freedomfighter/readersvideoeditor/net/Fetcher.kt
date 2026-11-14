@@ -14,7 +14,7 @@ object Fetcher {
     /** Whether this build can do it at all. */
     const val AVAILABLE = false
 
-    data class Fetched(val file: File, val title: String)
+    data class Fetched(val file: File, val title: String, val videoKey: String? = null)
 
     fun isAddress(text: String): Boolean = false
     fun addressIn(text: String): String? = null

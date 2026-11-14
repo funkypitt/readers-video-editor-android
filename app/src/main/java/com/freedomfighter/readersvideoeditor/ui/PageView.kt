@@ -23,7 +23,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -122,6 +128,11 @@ fun PageView(
     /** The phone's text selection (hold, handles); false: touches only, the screen makes passages of them. */
     handles: Boolean,
     modifier: Modifier = Modifier,
+    /** Passages proposed as cuts, waiting for an answer: framed on the page, with their two buttons. */
+    pending: List<Suggestion> = emptyList(),
+    labelOf: @Composable (Suggestion) -> String = { "" },
+    onAccept: (Suggestion) -> Unit = {},
+    onRefuse: (Suggestion) -> Unit = {},
     onWord: (Int) -> Unit,
     onTime: (Int) -> Unit,
 ) {
@@ -223,10 +234,21 @@ fun PageView(
         LazyColumn(Modifier.fillMaxSize(), state = state, contentPadding = PaddingValues(top = 8.dp, bottom = 32.dp)) {
             items(ws.paragraphs.size, key = { it }) { k ->
                 val range = ws.paragraph(k)
-                Column(Modifier.fillMaxWidth().padding(horizontal = rowPadH, vertical = 8.dp)) {
+                val here = pending.filter { it.range.first <= range.last && range.first <= it.range.last }
+                // A proposed passage: a dashed line down its side, its name and its two buttons above it.
+                val stripe = colors.fg
+                Column(Modifier.fillMaxWidth()
+                    .then(if (here.isEmpty()) Modifier else Modifier.drawBehind {
+                        val x = (rowPadH / 2).toPx()
+                        drawLine(stripe, Offset(x, 0f), Offset(x, size.height), strokeWidth = 3.dp.toPx(),
+                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx())))
+                    })
+                    .padding(horizontal = rowPadH, vertical = 8.dp)) {
+                    for (s in here) if (s.range.first in range) SuggestionHead(labelOf(s), onAccept = { onAccept(s) }, onRefuse = { onRefuse(s) })
                     Small(clock((ws.tokens[range.first].start * 1000).toLong()),
                         Modifier.padding(bottom = 2.dp).noRippleClickable { onTime(range.first) }, maxLines = 1)
-                    Paragraph(ws, sheet, k, range, if (playing in range) playing else -1) { laidOut++ }
+                    Paragraph(ws, sheet, k, range, if (playing in range) playing else -1,
+                        here.map { it.range }) { laidOut++ }
                 }
             }
         }
@@ -247,8 +269,19 @@ private fun DrawScope.handle(foot: Offset, start: Boolean, color: Color, around:
     drawRect(color, corner, Size(r, r))
 }
 
+/** Above a proposed passage: what it looks like, and the buttons that cut it or leave it. */
 @Composable
-private fun Paragraph(ws: Workshop, sheet: Sheet, k: Int, range: IntRange, playing: Int, onLaidOut: () -> Unit) {
+private fun SuggestionHead(label: String, onAccept: () -> Unit, onRefuse: () -> Unit) {
+    val colors = LocalColors.current
+    Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Small(label, Modifier.weight(1f).padding(end = 6.dp), color = colors.fg, maxLines = 2)
+        Seg(stringResource(R.string.ad_cut), active = true, modifier = Modifier.widthIn(min = 84.dp), onClick = onAccept)
+        Seg(stringResource(R.string.ad_keep), active = false, modifier = Modifier.widthIn(min = 84.dp), onClick = onRefuse)
+    }
+}
+
+@Composable
+private fun Paragraph(ws: Workshop, sheet: Sheet, k: Int, range: IntRange, playing: Int, proposed: List<IntRange>, onLaidOut: () -> Unit) {
     val ctx = LocalContext.current
     val colors = LocalColors.current
     val typo = LocalTypo.current
@@ -274,7 +307,7 @@ private fun Paragraph(ws: Workshop, sheet: Sheet, k: Int, range: IntRange, playi
     // The part of the selection in this paragraph: the others are not restyled when it moves.
     val sel = ws.sel?.let { s -> (maxOf(s.first, range.first)..minOf(s.last, range.last)).takeIf { !it.isEmpty() } }
     val anchor = ws.anchor?.takeIf { it in range }
-    val styled: AnnotatedString = remember(laid, ws.version, ws.mode, sel, anchor, playing, colors) {
+    val styled: AnnotatedString = remember(laid, ws.version, ws.mode, sel, anchor, playing, colors, proposed) {
         buildAnnotatedString {
             append(laid.text)
             val cut = ws.mode == Mode.CUT
@@ -286,6 +319,9 @@ private fun Paragraph(ws: Workshop, sheet: Sheet, k: Int, range: IntRange, playi
                 // the space after a word goes with it when the next word is marked too: one stroke
                 val end = if (next && marked && ws.isMarked(i + 1)) laid.spans[n + 1].first else s.last + 1
                 if (t.text == null) addStyle(SpanStyle(color = colors.dim, fontStyle = FontStyle.Italic), s.first, s.last + 1)
+                // Proposed as a cut and not cut yet: slanted and paler, never struck through nor filled.
+                if (proposed.any { i in it }) addStyle(if (marked) SpanStyle(fontStyle = FontStyle.Italic)
+                    else SpanStyle(fontStyle = FontStyle.Italic, color = colors.dim), s.first, s.last + 1)
                 if (marked) {
                     if (cut) addStyle(SpanStyle(textDecoration = TextDecoration.LineThrough, color = colors.dim), s.first, end)
                     else addStyle(SpanStyle(background = colors.accent, color = colors.onAccent), s.first, end)

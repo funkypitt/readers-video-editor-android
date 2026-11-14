@@ -190,4 +190,16 @@
     <string name="cd_waiting">a carregar</string>
     <string name="state_no_speech">nenhuma fala ouvida</string>
     <string name="phase_update">a atualizar o transferidor de vídeos…</string>
+    <string name="ads_bar_hint">nada é cortado até escolher</string>
+    <string name="ads_cut_all">cortar todos</string>
+    <string name="ads_review">revisar</string>
+    <string name="ads_dismiss">descartar</string>
+    <string name="ad_looks">Parece publicidade</string>
+    <string name="ad_cut">cortar</string>
+    <string name="ad_keep">manter</string>
+    <plurals name="ads_found">
+        <item quantity="one">%1$d trecho parece publicidade</item>
+        <item quantity="many">%1$d trechos parecem publicidade</item>
+        <item quantity="other">%1$d trechos parecem publicidade</item>
+    </plurals>
 </resources>

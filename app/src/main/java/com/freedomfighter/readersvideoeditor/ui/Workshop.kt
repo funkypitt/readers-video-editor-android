@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.freedomfighter.readersvideoeditor.cut.Ads
 import com.freedomfighter.readersvideoeditor.cut.C
 import com.freedomfighter.readersvideoeditor.cut.Cut
 import com.freedomfighter.readersvideoeditor.cut.Cuts
@@ -16,6 +17,13 @@ import java.io.File
 
 enum class Mode { KEEP, CUT }
 enum class Tool { LISTEN, HIGHLIGHT, ERASE }
+
+/**
+ * A passage proposed as a cut because it looks like an advertisement. [remote]: marked as a
+ * sponsor message by the viewers of the video ([category] says which kind); otherwise found by
+ * its words. [key] names it across openings, by its times (`sb:`/`tx:` start-end), so that a dismissal is remembered.
+ */
+data class Suggestion(val key: String, val range: IntRange, val remote: Boolean, val category: String = "")
 
 /**
  * The tokens of a transcribed project, its paragraphs, and what the person highlighted on them.
@@ -53,6 +61,12 @@ class Workshop(
     var canRedo by mutableStateOf(false); private set
 
     private var marked = BooleanArray(tokens.size)
+
+    /** The passages that look like advertisements, those dismissed, and a counter the screen follows. */
+    var suggestions by mutableStateOf<List<Suggestion>>(emptyList()); private set
+    private var dismissed = HashSet<String>()
+    var refusals by mutableIntStateOf(0); private set
+    private val adsFile = File(selectionFile.parentFile, ADS_FILE)
 
     fun isMarked(i: Int) = i in marked.indices && marked[i]
 
@@ -104,6 +118,63 @@ class Workshop(
         canUndo = undo.isNotEmpty(); canRedo = redo.isNotEmpty()
     }
 
+    // ---- passages that look like advertisements ----
+
+    /** Whether the passage is out of the edit as things stand: struck through, or left out of what is kept. */
+    fun isCut(r: IntRange): Boolean = if (mode == Mode.CUT) allMarked(r) else ranges.isNotEmpty() && !anyMarked(r)
+
+    /** The proposals still waiting for an answer: neither dismissed nor already out of the edit. */
+    fun pending(): List<Suggestion> = suggestions.filter { it.key !in dismissed && !isCut(it.range) }
+
+    /**
+     * The passages cut, in one step that undo takes back, as an ordinary cut would leave the
+     * highlighting: struck through when the highlighter marks what is cut; taken out of what is
+     * kept otherwise — and with nothing highlighted yet, everything else is kept (desktop: `with_cuts`).
+     */
+    fun accept(list: List<Suggestion>) {
+        if (list.isEmpty() || tokens.isEmpty()) return
+        sel = null; anchor = null
+        var new = ranges
+        if (mode == Mode.CUT) for (s in list) new = Cuts.cleanRanges(new + listOf(s.range), tokens.size)
+        else {
+            if (new.isEmpty()) new = listOf(0..(tokens.size - 1))
+            for (s in list) new = subtract(new, s.range)
+        }
+        apply(new)
+    }
+
+    /** The passages left as they are, and not proposed again. */
+    fun refuse(list: List<Suggestion>) {
+        if (list.isEmpty()) return
+        dismissed.addAll(list.map { it.key }); refusals++
+        runCatching {
+            val o = Atomic.read(adsFile)?.let { runCatching { JSONObject(it) }.getOrNull() } ?: JSONObject()
+            Atomic.write(adsFile, o.put("dismissed", JSONArray(dismissed.sorted())).toString())
+        }
+    }
+
+    /**
+     * The proposals worked out again (desktop: `ad_proposals`, `ad_ranges`): SponsorBlock's
+     * passages first, when they have come, then the text's that overlap none of them in time.
+     */
+    fun loadSuggestions() {
+        val o = Atomic.read(adsFile)?.let { runCatching { JSONObject(it) }.getOrNull() } ?: JSONObject()
+        dismissed = o.optJSONArray("dismissed")?.let { a -> (0 until a.length()).map { a.getString(it) }.toHashSet() } ?: HashSet()
+        val remote = ArrayList<Triple<Double, Double, String>>()
+        o.optJSONArray("sponsorblock")?.let { a ->
+            for (k in 0 until a.length()) {
+                val x = a.optJSONObject(k) ?: continue
+                val s = x.optDouble("start", -1.0); val e = x.optDouble("end", -1.0)
+                if (s >= 0 && e > s) remote += Triple(s, e, x.optString("category", "sponsor"))
+            }
+        }
+        val text = Ads.inTranscript(tokens).map { tokens[it.first].start to tokens[it.last].end }
+        suggestions = Ads.proposals(remote, text).mapNotNull { x ->
+            Ads.range(tokens, x.start, x.end)?.let { Suggestion(x.key, it, x.remote, x.category) }
+        }
+        refusals++
+    }
+
     fun undo() { val prev = undo.removeLastOrNull() ?: return; redo.addLast(ranges); set(prev) }
     fun redo() { val next = redo.removeLastOrNull() ?: return; undo.addLast(ranges); set(next) }
 
@@ -142,7 +213,14 @@ class Workshop(
             val pj = o.optJSONArray("paragraphs") ?: JSONArray().put(0)
             val paragraphs = (0 until pj.length()).map { pj.getInt(it) }.filter { it in tokens.indices }.distinct().sorted()
                 .let { if (it.firstOrNull() == 0) it else listOf(0) + it }
-            return Workshop(tokens, paragraphs, o.optBoolean("estimated", true), duration, selectionFile).also { it.load() }
+            return Workshop(tokens, paragraphs, o.optBoolean("estimated", true), duration, selectionFile).also { it.load(); it.loadSuggestions() }
         }
+
+        /**
+         * Beside the selection, as on the desktop: `{video, checked, sponsorblock, dismissed}` —
+         * the fetched video's id and SponsorBlock's answer (written by the build that fetches),
+         * and the proposals dismissed.
+         */
+        const val ADS_FILE = "ads.json"
     }
 }

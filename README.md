@@ -16,7 +16,8 @@ no account, and nothing is sent anywhere.
 - The edit is made by the phone's own video encoder: a fade to black between distant passages, a square picture, or the sound alone.
 - Files: the edit in `Movies/Reader's Video Editor`, its log in `Documents/Reader's Video Editor`.
 - The transcription model (190 MB, or 574 MB for the high quality) is downloaded once, when you ask; it is shared with Reader's Recorder, Audio Player and Podcasts.
-- A private build (never distributed: yt-dlp is GPLv3) also fetches videos from an address.
+- Passages that sound like advertisements (« sponsored by », « promo code », « code promo », « Rabattcode », « código de descuento », « промокод »… in six languages, the same phrases and rule as the desktop app) are proposed as cuts, never cut until you choose: all at once, one by one, or dismissed. The phrases are in `app/src/main/java/com/freedomfighter/readersvideoeditor/cut/AdPatterns.kt`.
+- A private build (never distributed: yt-dlp is GPLv3) also fetches videos from an address. For a YouTube video it can also propose the passages SponsorBlock's viewers marked as sponsor messages (asked with only the first four characters of a SHA-256 of the video's id; a setting, on by default).
 
 The desktop app (Windows, macOS, Linux) is [readers-video-editor](https://github.com/funkypitt/readers-video-editor).
 Notes on the measures behind some choices: [docs/NOTES.md](docs/NOTES.md); the plan and its log: [CHANTIER.md](CHANTIER.md).

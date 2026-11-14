@@ -6,5 +6,10 @@
     <string name="error_fetch">The video could not be fetched: %1$s</string>
     <string name="ytdlp_row">video fetcher</string>
     <string name="ytdlp_update">bring it up to date</string>
+    <string name="skip_sponsor">Sponsor (SponsorBlock)</string>
+    <string name="skip_selfpromo">Self-promotion (SponsorBlock)</string>
+    <string name="skip_interaction">Reminder to subscribe (SponsorBlock)</string>
+    <string name="skip_row">ads (SponsorBlock)</string>
+    <string name="skip_hint">SponsorBlock is asked with only part of a fingerprint of the video\'s address: it cannot tell which video you are watching. The passages it knows are proposed as cuts; nothing is cut until you say so.</string>
     <string name="ytdlp_updating">updating…</string>
 </resources>
