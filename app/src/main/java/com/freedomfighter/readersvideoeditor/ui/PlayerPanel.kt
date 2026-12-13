@@ -1,5 +1,7 @@
 package com.freedomfighter.readersvideoeditor.ui
 
+import kotlinx.coroutines.delay
+import androidx.compose.runtime.LaunchedEffect
 import android.content.Context
 import android.net.Uri
 import android.util.Log
@@ -93,8 +95,22 @@ class Playback(ctx: Context, uri: Uri) {
 
     private fun nudgePausedFrame() {
         val pos = exo.currentPosition.coerceAtLeast(0L)
-        // Seeking from 0 to 0 while paused can be coalesced as a no-op; 1 ms forces MediaCodec to push frame 0 to the new surface.
-        exo.seekTo(if (pos == 0L) 1L else pos)
+        // A seek to the position the player is already at is dropped as a no-op, and then no
+        // frame reaches the new surface: the picture stayed black when a project was reopened.
+        // One millisecond to the side is always a real seek.
+        exo.seekTo(if (pos % 2L == 0L) pos + 1L else pos - 1L)
+    }
+
+    /**
+     * Paused with a surface: ask for the frame once more. The picture calls this shortly after it
+     * appears, because the one frame drawn on a surface that has just been made is sometimes not
+     * shown, although the player counts it as rendered: the picture then stayed black until the
+     * first touch of a control.
+     */
+    fun showPausedFrame() {
+        if (!exo.playWhenReady && exo.playbackState == Player.STATE_READY && exo.surfaceSize.width > 0) {
+            nudgePausedFrame()
+        }
     }
 
     init {
@@ -192,6 +208,9 @@ class Playback(ctx: Context, uri: Uri) {
 @Composable
 fun Picture(playback: Playback, width: Int, height: Int, maxHeight: Dp, modifier: Modifier = Modifier) {
     val ratio = if (width > 0 && height > 0) width.toFloat() / height else 16f / 9f
+    LaunchedEffect(playback) {
+        for (wait in longArrayOf(400L, 800L, 1500L)) { delay(wait); playback.showPausedFrame() }
+    }
     Box(modifier.fillMaxWidth().heightIn(max = maxHeight).background(Color.Black), contentAlignment = Alignment.Center) {
         AndroidView(
             factory = { c ->

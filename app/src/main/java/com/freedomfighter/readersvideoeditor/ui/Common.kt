@@ -191,8 +191,10 @@ fun TextRow(
             .then(if (onClick != null) Modifier.clickable(interactionSource = interaction, indication = null, onClick = onClick) else Modifier)
             .padding(horizontal = if (tiles && !inTile) rowPadH - tileGap else rowPadH, vertical = rowPadV * 0.7f)
     ) {
-        T(text, size = size, color = fg, maxLines = 1)
-        if (secondary != null) Small(secondary, color = dim, maxLines = 1)
+        // A row says what it does in full: on a narrow phone a label cut after one line read
+        // « download the model and t… ».
+        T(text, size = size, color = fg, maxLines = 3)
+        if (secondary != null) Small(secondary, color = dim, maxLines = 3)
     }
 }
 
