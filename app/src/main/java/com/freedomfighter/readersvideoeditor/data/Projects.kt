@@ -31,6 +31,7 @@ class Projects(private val context: Context, private val prefs: Prefs) {
         .mapNotNull { d -> Atomic.read(File(d, "project.json"))?.let { runCatching { Project.fromJson(JSONObject(it)) }.getOrNull() } }
         .sortedByDescending { it.openedAt }
 
+    @Synchronized
     private fun save(p: Project) {
         Atomic.write(file(p.id, "project.json"), p.toJson().toString(1))
         _all.value = (_all.value.filter { it.id != p.id } + p).sortedByDescending { it.openedAt }
@@ -119,8 +120,11 @@ class Projects(private val context: Context, private val prefs: Prefs) {
     fun fromFetched(id: String, file: File, name: String): Project {
         val uri = Uri.fromFile(file)
         val probe = probe(uri)
+        val detectedMime = android.webkit.MimeTypeMap.getSingleton()
+            .getMimeTypeFromExtension(file.extension.lowercase())
+            ?: if (probe.hasVideo) "video/mp4" else "audio/mp4"
         val p = Project(
-            id = id, name = name, sourceUri = uri.toString(), sourceCopied = true, mime = "video/mp4",
+            id = id, name = name, sourceUri = uri.toString(), sourceCopied = true, mime = detectedMime,
             durationMs = probe.durationMs, hasVideo = probe.hasVideo, width = probe.width, height = probe.height,
             language = prefs.newProjectLanguage(), model = prefs.settings.value.model,
         )

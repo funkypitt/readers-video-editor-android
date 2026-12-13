@@ -11,35 +11,51 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.freedomfighter.readersvideoeditor.MainActivity
 import com.freedomfighter.readersvideoeditor.R
 import com.freedomfighter.readersvideoeditor.data.Project
+import com.freedomfighter.readersvideoeditor.data.Stage
 import com.freedomfighter.readersvideoeditor.net.RemoteUi
 import com.freedomfighter.readersvideoeditor.work.Live
+import com.freedomfighter.readersvideoeditor.work.Prepare
 import com.freedomfighter.readersvideoeditor.work.WorkService
-import androidx.compose.ui.text.style.TextAlign
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** The first screen: open a file, pick up a project where it was left. */
 @Composable
 fun HomeScreen(activity: MainActivity) {
     val projects by activity.app.projects.all.collectAsState()
+    val savedProgress by produceState<Map<String, Int>>(emptyMap(), projects, Live.projectId, Live.phase) {
+        value = withContext(Dispatchers.IO) {
+            projects
+                .filter { it.stage != Stage.READY && it.stage != Stage.NEW }
+                .associate { it.id to Prepare.progress(activity.app.projects, it) }
+        }
+    }
     Page {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBars)) {
             ScreenTitle(stringResource(R.string.app_name), onBack = null)
             LazyColumn(Modifier.weight(1f).padding(vertical = 4.dp)) {
                 // Work the system or the person stopped: picked up from here, in one tap.
-                projects.firstOrNull { activity.app.stateOf(it) is ProjectState.Stopped }?.let { p ->
-                    val state = activity.app.stateOf(p) as ProjectState.Stopped
+                projects.firstOrNull { activity.app.stateOf(it, savedProgress[it.id] ?: 0) is ProjectState.Stopped }?.let { p ->
+                    val state = activity.app.stateOf(p, savedProgress[p.id] ?: 0) as ProjectState.Stopped
                     item(key = "interrupted") {
                         TextRow(
                             stringResource(R.string.interrupted),
                             secondary = stringResource(R.string.interrupted_hint, p.name, state.percent),
                             inverted = true,
-                            onClick = { activity.openProject(p.id); activity.startPrepare(p.id, false) },
+                            onClick = {
+                                activity.openProject(p.id)
+                                val needsChoice = p.error.startsWith("NO_MODEL") || p.error.startsWith("LANGUAGE:")
+                                if (!needsChoice) activity.startPrepare(p.id, false)
+                            },
                         )
                         VSpace(8.dp)
                     }
@@ -69,7 +85,7 @@ fun HomeScreen(activity: MainActivity) {
                 if (projects.isNotEmpty()) {
                     item { Small(stringResource(R.string.resume_header), Modifier.padding(horizontal = rowPadH).padding(top = 22.dp, bottom = 4.dp)) }
                     items(projects, key = { it.id }) { p ->
-                        TextRow(p.name, secondary = projectLine(activity, p), onClick = { activity.openProject(p.id) })
+                        TextRow(p.name, secondary = projectLine(activity, p, savedProgress[p.id]), onClick = { activity.openProject(p.id) })
                     }
                 }
                 item { VSpace(16.dp) }
@@ -81,12 +97,12 @@ fun HomeScreen(activity: MainActivity) {
 
 /** Under a project's name: its length, and where its preparation stands. */
 @Composable
-fun projectLine(activity: MainActivity, p: Project): String {
+fun projectLine(activity: MainActivity, p: Project, savedProgress: Int? = null): String {
     val ctx = LocalContext.current
-    val state = activity.app.stateOf(p)
+    val state = activity.app.stateOf(p, savedProgress ?: 0)
     return clock(p.durationMs) + " · " + when (state) {
         is ProjectState.Ready -> ctx.getString(R.string.state_ready)
-        is ProjectState.Working -> ctx.getString(R.string.state_working, state.percent)
+        is ProjectState.Working -> WorkService.phaseLabel(ctx, Live.phase, state.percent)
         is ProjectState.Waiting -> ctx.getString(R.string.state_waiting)
         is ProjectState.Stopped -> ctx.getString(R.string.state_stopped, state.percent)
         is ProjectState.New -> ctx.getString(R.string.state_new)

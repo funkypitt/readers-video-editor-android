@@ -84,3 +84,20 @@ français. Langue choisie : anglais. »), with one row for each. The start butto
 
 On the emulator (x86, model « normal »): 14 s for the detection of a 2½-minute video; 40 s of
 chords then English → en 0.999; French with English chosen → fr 0.998, question asked.
+
+## Cut parity with desktop 1.13–1.17 (2026-12-13)
+
+`cut/` now carries the desktop's room-floor and two-pen advances:
+- `Speech.voiceThreshold`: 12 dB above the 10th-percentile 10 ms room floor (clamped between 3 %
+  and 25 % of the 95th percentile), streamed over `Sound` without loading the whole waveform.
+- `Cuts.cutPoint` & `Cuts.roomFloor`: 10 ms smoothed dB search with `CUT_PULL = 15.0` dB/s towards
+  the aimed margin, `CUT_FLOOR_ROOM = 4.0` dB silence floor, and a `CUT_KEPT_SILENCE = 0.20` s
+  sliding max-then-min closing inside kept words so plosive closures never clip word endings.
+- `C.SOUND_FADE = 0.03` s straight cuts for every removal (including two-pen `STRUCK` strike-out
+  inside kept passages), with optional `C.PASSAGE_FADE = 0.5` s fade-to-black only between separate
+  kept passages.
+- Punctuated vs unpunctuated subtitle sentence detection (`SRT_SENTENCE_WORDS = 60`), `Tokens.breathe`
+  (900-char paragraph breath synthesis), `.srt` / `.vtt` import (`Tokens.readSrt`), and CJK word
+  splitting (`Spread.wordsOf`).
+- Verified across 246 `compute_cuts` cases + `cut_point` + `voice_threshold` + `tokens_from_srt`
+  in `CutParityTest` (`tools/golden.py` against `readers-video-editor 1.17.0`).

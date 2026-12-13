@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 
 /**
  * What the screens and the notification show of the work in hand. Lives with the process: after
@@ -38,6 +39,27 @@ object Live {
 
     fun running(id: String) = id == projectId && phase.isNotEmpty()
     fun busy(id: String) = running(id) || id in waiting
+
+    /** Updates [phase] and [percent] together so observers never see a new phase paired with the old phase's 99 %. */
+    fun progress(newPhase: String, newPercent: Int) {
+        Snapshot.withMutableSnapshot {
+            phase = newPhase
+            percent = newPercent
+        }
+    }
+
+    fun clearActive(clearWaiting: Boolean = false) {
+        Snapshot.withMutableSnapshot {
+            projectId = ""
+            phase = ""
+            percent = 0
+            if (clearWaiting) waiting.clear()
+        }
+        timed = ""
+        timedProject = ""
+        since = 0L
+        sincePercent = 0
+    }
 
     // Plain fields, not Compose state: read while composing, state written there would start a
     // recomposition chasing its own tail.

@@ -54,12 +54,17 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 class WorkService : Service() {
 
-    private enum class Kind { MODEL, PREPARE, EXPORT, FETCH }
-    private data class Job(val projectId: String, val kind: Kind, val model: String = "", val options: ExportOptions? = null, val url: String = "")
+    private enum class Kind { MODEL, PREPARE, SRT, EXPORT, FETCH }
+    private data class Job(
+        val projectId: String, val kind: Kind, val model: String = "",
+        val options: ExportOptions? = null, val url: String = "", val srtUri: String = "",
+    )
 
     private val queue = ConcurrentLinkedQueue<Job>()
+    private val pendingDeletes = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     private val cancelled = AtomicBoolean(false)
     @Volatile private var running = false
+    private var workerJob: kotlinx.coroutines.Job? = null
     private var lastStartId = 0
     private var lock: PowerManager.WakeLock? = null
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
@@ -69,14 +74,35 @@ class WorkService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         lastStartId = startId
-        if (!goForeground(intent?.action == ACTION_PREPARE || intent?.action == ACTION_EXPORT)) return START_NOT_STICKY
         when (intent?.action) {
             ACTION_CANCEL -> {
                 cancelled.set(true); queue.clear(); Live.waiting.clear()
                 WhisperLib.cancel(); Fetcher.cancel(Live.projectId)
-                if (!running) finish()
+                if (!running && workerJob?.isActive != true) finish()
                 return START_NOT_STICKY
             }
+            ACTION_CANCEL_PROJECT -> {
+                val id = intent.getStringExtra(EXTRA_ID).orEmpty()
+                val del = intent.getBooleanExtra(EXTRA_DELETE, false)
+                if (id.isNotBlank()) {
+                    queue.removeAll { it.projectId == id }
+                    Live.waiting.remove(id)
+                    if (Live.projectId == id) {
+                        if (del) pendingDeletes += id
+                        cancelled.set(true)
+                        WhisperLib.cancel()
+                        Fetcher.cancel(id)
+                    } else if (del) {
+                        scope.launch(Dispatchers.IO) { app.projects.delete(id) }
+                    }
+                }
+                if (!running && workerJob?.isActive != true) finish()
+                return START_NOT_STICKY
+            }
+        }
+        val isProcessing = intent?.action == ACTION_PREPARE || intent?.action == ACTION_IMPORT_SRT || intent?.action == ACTION_EXPORT
+        if (!goForeground(isProcessing)) return START_NOT_STICKY
+        when (intent?.action) {
             ACTION_PREPARE -> {
                 val id = intent.getStringExtra(EXTRA_ID) ?: return START_NOT_STICKY
                 if (queue.none { it.projectId == id } && !Live.running(id)) {
@@ -84,6 +110,14 @@ class WorkService : Service() {
                     if (p != null && !Models.isDownloaded(this, Models.byKey(p.model)) && intent.getBooleanExtra(EXTRA_FETCH_MODEL, false))
                         queue += Job(id, Kind.MODEL, p.model)
                     queue += Job(id, Kind.PREPARE)
+                    Live.waiting += id
+                }
+            }
+            ACTION_IMPORT_SRT -> {
+                val id = intent.getStringExtra(EXTRA_ID) ?: return START_NOT_STICKY
+                val srtUri = intent.getStringExtra(EXTRA_SRT_URI) ?: return START_NOT_STICKY
+                if (queue.none { it.projectId == id } && !Live.running(id)) {
+                    queue += Job(id, Kind.SRT, srtUri = srtUri)
                     Live.waiting += id
                 }
             }
@@ -101,8 +135,7 @@ class WorkService : Service() {
                 val id = intent.getStringExtra(EXTRA_ID) ?: return START_NOT_STICKY
                 if (queue.none { it.projectId == id } && !Live.running(id)) {
                     val opts = ExportOptions(
-                        fade = intent.getDoubleExtra(EXTRA_FADE, 0.5),
-                        imageFade = intent.getBooleanExtra(EXTRA_IMAGE_FADE, true),
+                        betweenFade = intent.getBooleanExtra(EXTRA_IMAGE_FADE, false),
                         square = intent.getBooleanExtra(EXTRA_SQUARE, false),
                         soundOnly = intent.getBooleanExtra(EXTRA_SOUND_ONLY, false),
                     )
@@ -111,7 +144,16 @@ class WorkService : Service() {
                 }
             }
         }
-        if (!running) { running = true; cancelled.set(false); scope.launch { work(); finish() } }
+        if (workerJob?.isActive != true) {
+            running = true
+            cancelled.set(false)
+            val prev = workerJob
+            workerJob = scope.launch {
+                prev?.join()
+                work()
+                finish()
+            }
+        }
         return START_NOT_STICKY
     }
 
@@ -123,17 +165,24 @@ class WorkService : Service() {
         try {
             while (true) {
                 val job = queue.poll() ?: break
+                if (job.projectId in pendingDeletes) {
+                    withContext(Dispatchers.IO) { app.projects.delete(job.projectId) }
+                    pendingDeletes.remove(job.projectId)
+                    Live.waiting.remove(job.projectId)
+                    continue
+                }
                 cancelled.set(false)
                 Live.projectId = job.projectId
                 if (job.kind != Kind.MODEL) Live.waiting.remove(job.projectId)
                 if (job.kind == Kind.EXPORT && Live.exported?.first == job.projectId) Live.exported = null
                 if (Live.errorProjectId == job.projectId) { Live.errorProjectId = ""; Live.error = "" }
                 // The kind of foreground work follows the job: a download is data sync, the rest media processing.
-                if (!goForeground(job.kind == Kind.PREPARE || job.kind == Kind.EXPORT)) break
+                if (!goForeground(job.kind == Kind.PREPARE || job.kind == Kind.SRT || job.kind == Kind.EXPORT)) break
                 try {
                     when (job.kind) {
                         Kind.MODEL -> fetchModel(job)
                         Kind.PREPARE -> prepare(job)
+                        Kind.SRT -> importSrt(job)
                         Kind.EXPORT -> export(job)
                         Kind.FETCH -> fetch(job)
                     }
@@ -143,7 +192,7 @@ class WorkService : Service() {
                         // Nothing to keep of a fetch that failed: no project is left behind.
                         app.projects.dir(job.projectId).deleteRecursively()
                         if (!cancelled.get()) Live.fetchError = RemoteUi.fetchError(this@WorkService, e.message ?: e.javaClass.simpleName).take(400)
-                    } else if (!cancelled.get()) {
+                    } else if (!cancelled.get() && job.projectId !in pendingDeletes) {
                         val why = describe(e)
                         Live.error = why; Live.errorProjectId = job.projectId
                         app.projects.update(job.projectId) { it.copy(error = why) }
@@ -151,44 +200,69 @@ class WorkService : Service() {
                         if (job.kind == Kind.MODEL) { queue.removeAll { it.projectId == job.projectId }; Live.waiting.remove(job.projectId) }
                     }
                 } finally {
-                    Live.projectId = ""; Live.phase = ""; Live.percent = 0
+                    if (pendingDeletes.remove(job.projectId)) {
+                        queue.removeAll { it.projectId == job.projectId }
+                        Live.waiting.remove(job.projectId)
+                        withContext(Dispatchers.IO) { app.projects.delete(job.projectId) }
+                    }
+                    Live.clearActive(clearWaiting = false)
                 }
             }
         } finally {
             ticker.cancel()
-            Live.projectId = ""; Live.phase = ""; Live.percent = 0; Live.waiting.clear()
+            for (delId in pendingDeletes.toList()) {
+                pendingDeletes.remove(delId)
+                withContext(Dispatchers.IO) { app.projects.delete(delId) }
+            }
+            Live.clearActive(clearWaiting = true)
             runCatching { if (lock?.isHeld == true) lock?.release() }
             running = false
         }
     }
 
     private suspend fun fetchModel(job: Job) {
-        Live.phase = Live.MODEL; Live.percent = 0
+        Live.progress(Live.MODEL, 0)
         if (!online()) throw Refused(Refused.Reason.NO_NETWORK)
         withContext(Dispatchers.IO) {
-            Models.download(this@WorkService, Models.byKey(job.model), { Live.percent = it }, { cancelled.get() })
+            Models.download(this@WorkService, Models.byKey(job.model), { Live.progress(Live.MODEL, it) }, { cancelled.get() })
         }
         if (!cancelled.get() && !Models.isDownloaded(this, Models.byKey(job.model))) throw Refused(Refused.Reason.NO_NETWORK)
     }
 
     private suspend fun prepare(job: Job) {
-        Live.phase = Live.EXTRACT; Live.percent = 0
+        Live.progress(Live.EXTRACT, 0)
         withContext(Dispatchers.Default) {
             Prepare(this@WorkService, app.projects, job.projectId,
-                { phase, percent -> Live.phase = phase; Live.percent = percent },
+                { phase, percent -> Live.progress(phase, percent) },
                 { cancelled.get() }).run()
+        }
+    }
+
+    private suspend fun importSrt(job: Job) {
+        Live.progress(Live.EXTRACT, 0)
+        val raw = withContext(Dispatchers.IO) {
+            contentResolver.openInputStream(Uri.parse(job.srtUri))?.use { input ->
+                val bytes = input.readBytes()
+                if (bytes.size > 10 * 1024 * 1024) throw Refused(Refused.Reason.EMPTY_SRT)
+                bytes.toString(Charsets.UTF_8)
+            } ?: throw Refused(Refused.Reason.SOURCE_GONE)
+        }
+        withContext(Dispatchers.Default) {
+            Prepare(this@WorkService, app.projects, job.projectId,
+                { phase, percent -> Live.progress(phase, percent) },
+                { cancelled.get() }).importSrt(raw)
         }
     }
 
     /** A video from an address, into a new project's folder; the project then waits on its page. */
     private suspend fun fetch(job: Job) {
-        Live.phase = Live.FETCH; Live.percent = 0
+        Live.progress(Live.FETCH, 0)
         if (!online()) throw Refused(Refused.Reason.NO_NETWORK)
         val dir = app.projects.dir(job.projectId)
         val got = withContext(Dispatchers.IO) {
             Fetcher.fetch(this@WorkService, job.url, dir, job.projectId,
-                { Live.phase = Live.FETCH; Live.percent = it.coerceIn(0, 99) }, { cancelled.get() },
-                onUpdating = { Live.phase = Live.UPDATE; Live.percent = 0 })
+                { Live.progress(Live.FETCH, it.coerceIn(0, 99)) }, { cancelled.get() },
+                onUpdating = { Live.progress(Live.UPDATE, 0) })
         }
         if (got == null || cancelled.get()) { dir.deleteRecursively(); return }
         withContext(Dispatchers.IO) { app.projects.fromFetched(job.projectId, got.file, got.title) }
@@ -202,31 +276,36 @@ class WorkService : Service() {
     private suspend fun export(job: Job) {
         val opts = job.options ?: return
         val p = app.projects.get(job.projectId) ?: return
-        Live.phase = Live.EXPORT; Live.percent = 0
+        Live.progress(Live.EXPORT, 0)
         val pcm = app.projects.file(p.id, Prepare.SOUND)
         val duration = pcm.length() / 2 / 16_000.0
         val ws = withContext(Dispatchers.IO) {
             Workshop.open(app.projects.file(p.id, Prepare.TOKENS), app.projects.file(p.id, "selection.json"), duration)
         } ?: return
-        ws.fade = opts.fade
+        ws.betweenFade = opts.betweenFade
         val cuts = withContext(Dispatchers.Default) { PcmFileSound(pcm).use { ws.computeCuts(it) } }
         if (cuts.isEmpty()) return
         val video = p.hasVideo && !opts.soundOnly
         val composition = Exporter.composition(Uri.parse(p.sourceUri), cuts, opts, p.hasVideo, p.width, p.height)
         val out = File(cacheDir, "export/${p.id}.partial.${if (video) "mp4" else "m4a"}")
         val started = SystemClock.elapsedRealtime()
-        val ok = try {
-            Exporter.run(this, composition, out, video, Exporter.outputShortSide(p.width, p.height), { Live.percent = it.coerceIn(0, 99) }, { cancelled.get() })
-        } catch (e: ExportException) {
-            out.delete(); throw IllegalStateException(e.errorCodeName, e)
+        try {
+            val ok = try {
+                Exporter.run(this, composition, out, video, Exporter.outputShortSide(p.width, p.height),
+                    { Live.progress(Live.EXPORT, it.coerceIn(0, 99)) }, { cancelled.get() })
+            } catch (e: ExportException) {
+                throw IllegalStateException(e.errorCodeName, e)
+            }
+            if (!ok) return
+            android.util.Log.d(TAG, "export: done in ${SystemClock.elapsedRealtime() - started} ms, ${out.length()} bytes")
+            Live.progress(Live.EXPORT, 100)
+            val (uri, name) = withContext(Dispatchers.IO) { Exporter.publish(this@WorkService, out, p.name, !video) }
+            val log = EditLog.text(this, p.name, name, duration, ws.tokens, cuts, ws.mode == Mode.CUT, opts, video)
+            val logUri = withContext(Dispatchers.IO) { Exporter.publishLog(this@WorkService, name, log) }
+            Live.exported = p.id to Exported(uri, name, if (video) "video/mp4" else "audio/mp4", logUri)
+        } finally {
+            out.delete()
         }
-        if (!ok) return
-        android.util.Log.d(TAG, "export: done in ${SystemClock.elapsedRealtime() - started} ms, ${out.length()} bytes")
-        Live.percent = 100
-        val (uri, name) = withContext(Dispatchers.IO) { Exporter.publish(this@WorkService, out, p.name, !video) }
-        val log = EditLog.text(this, p.name, name, duration, ws.tokens, cuts, ws.mode == Mode.CUT, opts, video)
-        val logUri = withContext(Dispatchers.IO) { Exporter.publishLog(this@WorkService, name, log).also { out.delete() } }
-        Live.exported = p.id to Exported(uri, name, if (video) "video/mp4" else "audio/mp4", logUri)
     }
 
     private fun online(): Boolean {
@@ -283,12 +362,13 @@ class WorkService : Service() {
         WhisperLib.cancel()
         val id = Live.projectId.ifBlank { queue.peek()?.projectId.orEmpty() }
         if (id.isNotBlank()) {
+            Fetcher.cancel(id)
             val why = "SYSTEM_STOPPED"
             Live.errorProjectId = id; Live.error = why
             app.projects.update(id) { it.copy(error = why) }
         }
-        queue.clear(); Live.waiting.clear()
-        Live.projectId = ""; Live.phase = ""; Live.percent = 0
+        queue.clear()
+        Live.clearActive(clearWaiting = true)
         running = false
         runCatching { if (lock?.isHeld == true) lock?.release() }
         stopForeground(STOP_FOREGROUND_REMOVE)
@@ -327,15 +407,18 @@ class WorkService : Service() {
     companion object {
         private const val TAG = "ReadersVideoEditor"
         const val ACTION_PREPARE = "com.freedomfighter.readersvideoeditor.PREPARE"
+        const val ACTION_IMPORT_SRT = "com.freedomfighter.readersvideoeditor.IMPORT_SRT"
         const val ACTION_CANCEL = "com.freedomfighter.readersvideoeditor.CANCEL"
+        const val ACTION_CANCEL_PROJECT = "com.freedomfighter.readersvideoeditor.CANCEL_PROJECT"
         const val ACTION_EXPORT = "com.freedomfighter.readersvideoeditor.EXPORT"
         const val ACTION_FETCH = "com.freedomfighter.readersvideoeditor.FETCH"
         const val EXTRA_URL = "url"
-        const val EXTRA_FADE = "fade"
+        const val EXTRA_SRT_URI = "srt_uri"
         const val EXTRA_IMAGE_FADE = "image_fade"
         const val EXTRA_SQUARE = "square"
         const val EXTRA_SOUND_ONLY = "sound_only"
         const val EXTRA_ID = "id"
+        const val EXTRA_DELETE = "delete"
         const val EXTRA_FETCH_MODEL = "fetch_model"
         private const val CHANNEL_ID = "work"
         private const val NOTIF_ID = 7
@@ -345,10 +428,15 @@ class WorkService : Service() {
             ctx, Intent(ctx, WorkService::class.java).setAction(ACTION_PREPARE).putExtra(EXTRA_ID, id).putExtra(EXTRA_FETCH_MODEL, fetchModel)
         )
 
+        /** Places the words of an `.srt` file onto [id]'s sound without running Whisper. */
+        fun importSrt(ctx: Context, id: String, srtUri: Uri) = ContextCompat.startForegroundService(
+            ctx, Intent(ctx, WorkService::class.java).setAction(ACTION_IMPORT_SRT).putExtra(EXTRA_ID, id).putExtra(EXTRA_SRT_URI, srtUri.toString())
+        )
+
         /** Produces a project's edit with [opts]. */
         fun export(ctx: Context, id: String, opts: ExportOptions) = ContextCompat.startForegroundService(
             ctx, Intent(ctx, WorkService::class.java).setAction(ACTION_EXPORT).putExtra(EXTRA_ID, id)
-                .putExtra(EXTRA_FADE, opts.fade).putExtra(EXTRA_IMAGE_FADE, opts.imageFade)
+                .putExtra(EXTRA_IMAGE_FADE, opts.betweenFade)
                 .putExtra(EXTRA_SQUARE, opts.square).putExtra(EXTRA_SOUND_ONLY, opts.soundOnly)
         )
 
@@ -358,8 +446,20 @@ class WorkService : Service() {
         )
 
         fun cancel(ctx: Context) {
-            if (Live.projectId.isNotBlank() || Live.waiting.isNotEmpty())
-                ContextCompat.startForegroundService(ctx, Intent(ctx, WorkService::class.java).setAction(ACTION_CANCEL))
+            if (Live.projectId.isNotBlank() || Live.waiting.isNotEmpty()) {
+                runCatching { ctx.startService(Intent(ctx, WorkService::class.java).setAction(ACTION_CANCEL)) }
+            }
+        }
+
+        fun cancelProject(ctx: Context, id: String, delete: Boolean = false) {
+            runCatching {
+                ctx.startService(
+                    Intent(ctx, WorkService::class.java)
+                        .setAction(ACTION_CANCEL_PROJECT)
+                        .putExtra(EXTRA_ID, id)
+                        .putExtra(EXTRA_DELETE, delete),
+                )
+            }
         }
 
         /** The phase in words, with what is left to wait when that can be said. */

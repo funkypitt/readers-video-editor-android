@@ -48,9 +48,13 @@ object EditLog {
         val kept = cuts.sumOf { it.f - it.d }
         val title = s(R.string.log_title)
         val without = s(R.string.log_without)
-        fun textOf(a: Int, b: Int) = (maxOf(0, a)..minOf(b, tokens.size - 1)).joinToString(" ") { i ->
-            tokens[i].text ?: s(R.string.log_without_n, secs(ctx, tokens[i].end - tokens[i].start, 1))
-        }
+        val hasPassageFades = opts.betweenFade && cuts.any { it.vi || it.vo }
+        val fadeAsked = if (hasPassageFades) C.PASSAGE_FADE else C.SOUND_FADE
+        fun textOf(a: Int, b: Int) = com.freedomfighter.readersvideoeditor.cut.Spread.joinWords(
+            (maxOf(0, a)..minOf(b, tokens.size - 1)).map { i ->
+                tokens[i].text ?: s(R.string.log_without_n, secs(ctx, tokens[i].end - tokens[i].start, 1))
+            }
+        )
         val when_ = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT).format(Date())
         val L = arrayListOf(
             title, "=".repeat(title.length), "",
@@ -59,11 +63,11 @@ object EditLog {
             label(R.string.log_edit) + outName,
             blank + s(R.string.log_duration_on, hmsm(kept), when_),
             label(R.string.log_setting) + s(if (cutMode) R.string.log_setting_cut else R.string.log_setting_keep),
-            label(R.string.log_fade) + secs(ctx, opts.fade, 1) + " " + s(R.string.log_fade_note),
+            label(R.string.log_fade) + secs(ctx, fadeAsked, 2) + " " + s(R.string.log_fade_note),
         )
         if (video) {
-            L += label(R.string.log_picture) + (if (!(opts.imageFade && opts.fade > 0)) s(R.string.log_straight)
-                                                else s(R.string.log_fade_black, secs(ctx, C.IMAGE_FADE_MIN, 0)))
+            L += label(R.string.log_picture) + (if (!hasPassageFades) s(R.string.log_straight)
+                                                else s(R.string.log_fade_between, secs(ctx, C.PASSAGE_FADE, 1)))
             if (opts.square) L += label(R.string.log_frame) + s(R.string.log_square)
         }
         L += listOf(label(R.string.log_pieces) + cuts.size, label(R.string.log_removed_all) + hmsm(maxOf(0.0, duration - kept)), "",
@@ -87,7 +91,7 @@ object EditLog {
             L += "  %-16s %s".format(s(R.string.log_sound), s(R.string.log_fades, secs(ctx, c.fi), secs(ctx, c.fo)))
             if (video) {
                 L += "  %-16s %s".format(s(R.string.log_picture).lowercase(),
-                    if (opts.imageFade && opts.fade > 0)
+                    if (hasPassageFades)
                         s(if (c.vi) R.string.log_pic_in_fade else R.string.log_pic_in_straight) + ", " + s(if (c.vo) R.string.log_pic_out_fade else R.string.log_pic_out_straight)
                     else s(R.string.log_pic_straight))
             }

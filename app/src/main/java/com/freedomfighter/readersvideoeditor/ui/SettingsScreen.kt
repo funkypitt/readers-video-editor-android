@@ -74,11 +74,18 @@ fun SettingsScreen(activity: MainActivity) {
 
                 Small(stringResource(R.string.models_header), Modifier.padding(horizontal = rowPadH).padding(top = 22.dp, bottom = 4.dp))
                 if (models.isEmpty()) Small(stringResource(R.string.models_none), Modifier.padding(horizontal = rowPadH, vertical = 6.dp), maxLines = 3)
+                val workActive = com.freedomfighter.readersvideoeditor.work.Live.projectId.isNotBlank() ||
+                    com.freedomfighter.readersvideoeditor.work.Live.waiting.isNotEmpty()
                 for ((m, own) in models) {
+                    val sec = when {
+                        !own -> stringResource(R.string.model_shared)
+                        workActive -> stringResource(R.string.model_busy)
+                        else -> stringResource(R.string.model_delete)
+                    }
                     TextRow(
                         stringResource(R.string.model_row, qualityName(ctx, m.key), sizeText(ctx, m.mb * 1_000_000L)),
-                        secondary = stringResource(if (own) R.string.model_delete else R.string.model_shared),
-                        onClick = if (own) ({ deleting = m }) else null,
+                        secondary = sec,
+                        onClick = if (own && !workActive) ({ deleting = m }) else null,
                     )
                 }
                 RemoteUi.SettingsRows()

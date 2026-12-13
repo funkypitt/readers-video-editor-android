@@ -133,6 +133,8 @@ fun PageView(
     labelOf: @Composable (Suggestion) -> String = { "" },
     onAccept: (Suggestion) -> Unit = {},
     onRefuse: (Suggestion) -> Unit = {},
+    /** Current search match token index, highlighted on the page (−1 when not searching). */
+    searchMatch: Int = -1,
     onWord: (Int) -> Unit,
     onTime: (Int) -> Unit,
 ) {
@@ -205,7 +207,13 @@ fun PageView(
                         while (true) {
                             val c = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id }
                             if (c == null) { outcome = 2; break }
-                            if (!c.pressed) { outcome = if (c.isConsumed) 2 else 1; break }
+                            if (!c.pressed) {
+                                // Observe the Final pass of this UP event so taps consumed by timestamps or ad buttons
+                                // during Main never clear the selection or trigger a word click underneath.
+                                val fin = awaitPointerEvent(PointerEventPass.Final).changes.firstOrNull { it.id == down.id }
+                                outcome = if (c.isConsumed || fin?.isConsumed == true) 2 else 1
+                                break
+                            }
                             if ((c.position - down.position).getDistance() > viewConfiguration.touchSlop) { outcome = 2; break }
                         }
                     }
@@ -231,7 +239,7 @@ fun PageView(
                 sheet.edge(sel.last, false)?.let { handle(it.foot, false, colors.accent, colors.bg) }
             },
     ) {
-        LazyColumn(Modifier.fillMaxSize(), state = state, contentPadding = PaddingValues(top = 8.dp, bottom = 32.dp)) {
+        LazyColumn(Modifier.fillMaxSize(), state = state, contentPadding = PaddingValues(top = 8.dp, bottom = 52.dp)) {
             items(ws.paragraphs.size, key = { it }) { k ->
                 val range = ws.paragraph(k)
                 val here = pending.filter { it.range.first <= range.last && range.first <= it.range.last }
@@ -248,6 +256,7 @@ fun PageView(
                     Small(clock((ws.tokens[range.first].start * 1000).toLong()),
                         Modifier.padding(bottom = 2.dp).noRippleClickable { onTime(range.first) }, maxLines = 1)
                     Paragraph(ws, sheet, k, range, if (playing in range) playing else -1,
+                        if (searchMatch in range) searchMatch else -1,
                         here.map { it.range }) { laidOut++ }
                 }
             }
@@ -281,22 +290,37 @@ private fun SuggestionHead(label: String, onAccept: () -> Unit, onRefuse: () -> 
 }
 
 @Composable
-private fun Paragraph(ws: Workshop, sheet: Sheet, k: Int, range: IntRange, playing: Int, proposed: List<IntRange>, onLaidOut: () -> Unit) {
+private fun Paragraph(
+    ws: Workshop, sheet: Sheet, k: Int, range: IntRange,
+    playing: Int, searchMatch: Int, proposed: List<IntRange>, onLaidOut: () -> Unit,
+) {
     val ctx = LocalContext.current
     val colors = LocalColors.current
     val typo = LocalTypo.current
     val laid = remember(ws, range) {
         val sb = StringBuilder()
         val spans = ArrayList<IntRange>()
+        var prevWord: String? = null
         for (i in range) {
-            if (sb.isNotEmpty()) sb.append(' ')
             val t = ws.tokens[i]
-            val word = t.text ?: ctx.getString(R.string.no_words, Math.round(t.end - t.start).toInt().coerceAtLeast(1))
+            val secs = Math.round(t.end - t.start).toInt().coerceAtLeast(1)
+            val word = t.text ?: if (secs >= 60) ctx.getString(R.string.no_words_clock, clock(secs * 1000L))
+                                 else ctx.getString(R.string.no_words, secs)
+            if (sb.isNotEmpty()) {
+                val glueCjk = prevWord != null && t.text != null && prevWord.isNotEmpty() && word.isNotEmpty() &&
+                    com.freedomfighter.readersvideoeditor.cut.Spread.isCjk(prevWord.last()) &&
+                    com.freedomfighter.readersvideoeditor.cut.Spread.isCjk(word[0])
+                if (!glueCjk) sb.append(' ')
+            }
             spans += sb.length until sb.length + word.length
             sb.append(word)
+            prevWord = t.text
         }
         val owner = IntArray(sb.length) { -1 }
-        spans.forEachIndexed { n, s -> for (c in s) owner[c] = range.first + n; if (s.last + 1 < owner.size) owner[s.last + 1] = range.first + n }
+        spans.forEachIndexed { n, s ->
+            for (c in s) owner[c] = range.first + n
+            if (n + 1 < spans.size && s.last + 1 < spans[n + 1].first) owner[s.last + 1] = range.first + n
+        }
         Laid(range.first, sb.toString(), owner, spans)
     }
     val shown = remember(laid) { Shown(laid) }
@@ -307,7 +331,7 @@ private fun Paragraph(ws: Workshop, sheet: Sheet, k: Int, range: IntRange, playi
     // The part of the selection in this paragraph: the others are not restyled when it moves.
     val sel = ws.sel?.let { s -> (maxOf(s.first, range.first)..minOf(s.last, range.last)).takeIf { !it.isEmpty() } }
     val anchor = ws.anchor?.takeIf { it in range }
-    val styled: AnnotatedString = remember(laid, ws.version, ws.mode, sel, anchor, playing, colors, proposed) {
+    val styled: AnnotatedString = remember(laid, ws.version, ws.mode, sel, anchor, playing, searchMatch, colors, proposed) {
         buildAnnotatedString {
             append(laid.text)
             val cut = ws.mode == Mode.CUT
@@ -315,16 +339,20 @@ private fun Paragraph(ws: Workshop, sheet: Sheet, k: Int, range: IntRange, playi
                 val i = range.first + n
                 val t = ws.tokens[i]
                 val marked = ws.isMarked(i)
+                val struckHere = !cut && ws.isStruck(i)
                 val next = n + 1 < laid.spans.size
-                // the space after a word goes with it when the next word is marked too: one stroke
-                val end = if (next && marked && ws.isMarked(i + 1)) laid.spans[n + 1].first else s.last + 1
+                // the space after a word goes with it when the next word has the same mark: one stroke
+                val endMarked = if (next && marked && ws.isMarked(i + 1)) laid.spans[n + 1].first else s.last + 1
+                val endStruck = if (next && struckHere && ws.isStruck(i + 1)) laid.spans[n + 1].first else s.last + 1
                 if (t.text == null) addStyle(SpanStyle(color = colors.dim, fontStyle = FontStyle.Italic), s.first, s.last + 1)
                 // Proposed as a cut and not cut yet: slanted and paler, never struck through nor filled.
-                if (proposed.any { i in it }) addStyle(if (marked) SpanStyle(fontStyle = FontStyle.Italic)
+                if (proposed.any { i in it }) addStyle(if (marked || struckHere) SpanStyle(fontStyle = FontStyle.Italic)
                     else SpanStyle(fontStyle = FontStyle.Italic, color = colors.dim), s.first, s.last + 1)
                 if (marked) {
-                    if (cut) addStyle(SpanStyle(textDecoration = TextDecoration.LineThrough, color = colors.dim), s.first, end)
-                    else addStyle(SpanStyle(background = colors.accent, color = colors.onAccent), s.first, end)
+                    if (cut) addStyle(SpanStyle(textDecoration = TextDecoration.LineThrough, color = colors.dim), s.first, endMarked)
+                    else addStyle(SpanStyle(background = colors.accent, color = colors.onAccent), s.first, endMarked)
+                } else if (struckHere) {
+                    addStyle(SpanStyle(textDecoration = TextDecoration.LineThrough, color = colors.dim), s.first, endStruck)
                 }
                 if (sel != null && i in sel) {
                     // Selected: a wash over the page; over the highlighter's ink, that ink made lighter.
@@ -332,7 +360,25 @@ private fun Paragraph(ws: Workshop, sheet: Sheet, k: Int, range: IntRange, playi
                     addStyle(SpanStyle(background = wash), s.first, if (next && i + 1 in sel) laid.spans[n + 1].first else s.last + 1)
                 }
                 if (anchor == i) addStyle(SpanStyle(background = colors.accent.copy(alpha = 0.45f), color = colors.fg), s.first, s.last + 1)
-                if (playing == i) addStyle(SpanStyle(textDecoration = if (cut && marked) TextDecoration.combine(listOf(TextDecoration.Underline, TextDecoration.LineThrough)) else TextDecoration.Underline), s.first, s.last + 1)
+                if (searchMatch == i) {
+                    addStyle(
+                        SpanStyle(
+                            background = colors.fg.copy(alpha = 0.28f),
+                            textDecoration = TextDecoration.Underline,
+                        ),
+                        s.first, s.last + 1,
+                    )
+                }
+                if (playing == i) {
+                    val crossed = (cut && marked) || struckHere
+                    addStyle(
+                        SpanStyle(
+                            textDecoration = if (crossed) TextDecoration.combine(listOf(TextDecoration.Underline, TextDecoration.LineThrough))
+                            else TextDecoration.Underline,
+                        ),
+                        s.first, s.last + 1,
+                    )
+                }
             }
         }
     }

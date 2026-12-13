@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The private build only: an address shared from a browser or an app (YouTube, X) is fetched. -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <application>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <application
+        android:extractNativeLibs="true"
+        tools:replace="android:extractNativeLibs">
         <activity-alias
             android:name=".FetchWith"
             android:targetActivity=".MainActivity"

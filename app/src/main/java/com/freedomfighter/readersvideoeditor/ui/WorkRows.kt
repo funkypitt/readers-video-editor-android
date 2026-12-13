@@ -33,11 +33,11 @@ fun WorkRows(activity: MainActivity, p: Project, readable: Boolean) {
             T(WorkService.phaseLabel(ctx, Live.phase, Live.percent), Modifier.padding(horizontal = rowPadH, vertical = 10.dp),
                 align = TextAlign.Start, maxLines = 3)
             Small(stringResource(R.string.leave_note), Modifier.padding(horizontal = rowPadH).padding(bottom = 10.dp), maxLines = 4)
-            TextRow(stringResource(R.string.stop), onClick = { WorkService.cancel(ctx) })
+            TextRow(stringResource(R.string.stop), onClick = { WorkService.cancelProject(ctx, p.id) })
         }
         p.id in Live.waiting -> {
             T(stringResource(R.string.state_waiting), Modifier.padding(horizontal = rowPadH, vertical = 10.dp), align = TextAlign.Start)
-            TextRow(stringResource(R.string.stop), onClick = { WorkService.cancel(ctx) })
+            TextRow(stringResource(R.string.stop), onClick = { WorkService.cancelProject(ctx, p.id) })
         }
         p.stage == Stage.READY -> T(stringResource(R.string.state_ready), Modifier.padding(horizontal = rowPadH, vertical = 10.dp), align = TextAlign.Start)
         else -> {
@@ -50,7 +50,9 @@ fun WorkRows(activity: MainActivity, p: Project, readable: Boolean) {
                 value = withContext(Dispatchers.IO) { Models.isDownloaded(ctx, Models.byKey(p.model)) }
             }
             val started = p.stage != Stage.NEW
-            val percent = if (started) Prepare.progress(activity.app.projects, p) else 0
+            val percent by produceState(0, p.id, p.stage, Live.phase) {
+                value = if (started) withContext(Dispatchers.IO) { Prepare.progress(activity.app.projects, p) } else 0
+            }
             val fetch = modelHere == false
             // The language is said on the button itself: it cannot be missed on the way to pressing it.
             val spoken = spokenName(ctx, p.language.ifBlank { p.heardLanguage })

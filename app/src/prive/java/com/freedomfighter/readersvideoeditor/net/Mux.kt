@@ -15,34 +15,68 @@ object Mux {
     fun join(video: File, audio: File, out: File) {
         val tmp = File(out.parentFile, out.name + ".part")
         tmp.delete()
-        val vx = MediaExtractor().apply { setDataSource(video.path) }
-        val ax = MediaExtractor().apply { setDataSource(audio.path) }
-        val muxer = MediaMuxer(tmp.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+        var vx: MediaExtractor? = null
+        var ax: MediaExtractor? = null
+        var muxer: MediaMuxer? = null
+        var started = false
         try {
+            vx = MediaExtractor().apply { setDataSource(video.path) }
+            ax = MediaExtractor().apply { setDataSource(audio.path) }
             val vt = track(vx, "video/") ?: error("no picture in ${video.name}")
             val at = track(ax, "audio/") ?: error("no sound in ${audio.name}")
             vx.selectTrack(vt); ax.selectTrack(at)
             val vFormat = vx.getTrackFormat(vt)
+            val aFormat = ax.getTrackFormat(at)
+            muxer = MediaMuxer(tmp.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
             vFormat.getIntegerOrNull(MediaFormat.KEY_ROTATION)?.let { muxer.setOrientationHint(it) }
             val vOut = muxer.addTrack(vFormat)
-            val aOut = muxer.addTrack(ax.getTrackFormat(at))
+            val aOut = muxer.addTrack(aFormat)
             muxer.start()
-            val buf = ByteBuffer.allocate(4 shl 20)
+            started = true
+            val maxSize = maxOf(
+                4 shl 20,
+                vFormat.getIntegerOrNull(MediaFormat.KEY_MAX_INPUT_SIZE) ?: 0,
+                aFormat.getIntegerOrNull(MediaFormat.KEY_MAX_INPUT_SIZE) ?: 0,
+            )
+            val buf = ByteBuffer.allocate(maxSize)
             val info = MediaCodec.BufferInfo()
-            for ((ex, dst) in listOf(vx to vOut, ax to aOut)) {
-                while (true) {
-                    val n = ex.readSampleData(buf, 0)
-                    if (n < 0) break
-                    info.set(0, n, ex.sampleTime, if (ex.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0)
-                    muxer.writeSampleData(dst, buf, info)
-                    ex.advance()
+            // Interleave video and audio packets in presentation-timestamp order for smooth seeking.
+            var vDone = false
+            var aDone = false
+            while (!vDone || !aDone) {
+                val vTime = if (vDone) Long.MAX_VALUE else vx.sampleTime
+                val aTime = if (aDone) Long.MAX_VALUE else ax.sampleTime
+                if (!vDone && vTime < 0) { vDone = true; continue }
+                if (!aDone && aTime < 0) { aDone = true; continue }
+                val useVideo = !vDone && (aDone || vTime <= aTime)
+                val ex = if (useVideo) vx else ax
+                val dst = if (useVideo) vOut else aOut
+                val n = ex.readSampleData(buf, 0)
+                if (n < 0) {
+                    if (useVideo) vDone = true else aDone = true
+                    continue
                 }
+                val pts = ex.sampleTime.coerceAtLeast(0L)
+                val flags = if (ex.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0
+                info.set(0, n, pts, flags)
+                muxer.writeSampleData(dst, buf, info)
+                ex.advance()
             }
             muxer.stop()
+            started = false
+        } catch (e: Exception) {
+            tmp.delete()
+            throw e
         } finally {
-            runCatching { muxer.release() }; vx.release(); ax.release()
+            if (started) runCatching { muxer?.stop() }
+            runCatching { muxer?.release() }
+            runCatching { vx?.release() }
+            runCatching { ax?.release() }
         }
-        check(tmp.renameTo(out)) { "cannot write ${out.name}" }
+        if (!tmp.renameTo(out)) {
+            out.delete()
+            check(tmp.renameTo(out)) { "cannot write ${out.name}" }
+        }
     }
 
     private fun track(ex: MediaExtractor, prefix: String): Int? =

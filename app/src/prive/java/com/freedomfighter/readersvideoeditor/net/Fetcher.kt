@@ -36,8 +36,11 @@ object Fetcher {
     /** Whether [text] looks like an address yt-dlp can be handed. */
     fun isAddress(text: String): Boolean = Regex("^https?://\\S+$", RegexOption.IGNORE_CASE).matches(text.trim())
 
-    /** The first web address in a shared text. */
-    fun addressIn(text: String): String? = Regex("https?://\\S+", RegexOption.IGNORE_CASE).find(text)?.value
+    /** The first web address in a shared text, stripped of trailing sentence punctuation. */
+    fun addressIn(text: String): String? =
+        Regex("https?://\\S+", RegexOption.IGNORE_CASE).find(text)?.value
+            ?.trimEnd('.', ',', ';', ':', '!', '?', ')', '>', ']', '"', '\'')
+            ?.takeIf { isAddress(it) }
 
     /**
      * The video at [url] into [directory] as `source.mp4`, or null when stopped. [onProgress]
@@ -51,22 +54,24 @@ object Fetcher {
         directory.mkdirs()
         freshen(context, onUpdating)
         if (cancelled()) return null
-        val info = attempt(context, onUpdating) { describe(url, processId) }
+        val info = attempt(context, cancelled, onUpdating) { describe(url, processId) }
         if (cancelled()) return null
         val title = info.optString("title").ifBlank { info.optString("id") }.ifBlank { "video" }.take(120)
         val target = File(directory, "source.mp4")
         val plan = plan(info)
         Log.d(TAG, "fetch: $url → ${if (plan.split) "two tracks, ${plan.videoHeight}p" else "one file, ${plan.progressiveHeight}p"}")
         if (!plan.split) {
-            run(context, url, "b[ext=mp4][height<=1080]/b[ext=mp4]/b", File(directory, "one.%(ext)s"), processId, { onProgress(it) }, cancelled, onUpdating) ?: return null
+            run(context, url, "b[ext=mp4][width<=1920][height<=1920]/b[ext=mp4]/b", File(directory, "one.%(ext)s"), processId, { onProgress(it) }, cancelled, onUpdating) ?: return null
             val got = directory.listFiles { f -> f.name.startsWith("one.") && !f.name.endsWith(".part") }?.firstOrNull()
                 ?: throw IllegalStateException("nothing came down")
-            got.renameTo(target)
+            check(got.renameTo(target)) { "cannot move ${got.name}" }
         } else {
             val v = File(directory, "video.mp4")
             val a = File(directory, "audio.m4a")
-            run(context, url, "bv[vcodec^=avc1][height<=1080][ext=mp4]", v, processId, { onProgress(it * 85 / 100) }, cancelled, onUpdating) ?: return null
-            run(context, url, "ba[ext=m4a]", a, processId, { onProgress(85 + it * 15 / 100) }, cancelled, onUpdating) ?: return null
+            val vFmt = "bv[vcodec^=avc1][width<=1080][height<=1920][ext=mp4]/bv[vcodec^=avc1][height<=1080][ext=mp4]"
+            val aFmt = "ba[acodec^=mp4a][ext=m4a]/ba[ext=m4a]"
+            run(context, url, vFmt, v, processId, { onProgress(it * 85 / 100) }, cancelled, onUpdating) ?: return null
+            run(context, url, aFmt, a, processId, { onProgress(85 + it * 15 / 100) }, cancelled, onUpdating) ?: return null
             Mux.join(v, a, target)
             v.delete(); a.delete()
         }
@@ -79,8 +84,9 @@ object Fetcher {
     private data class Plan(val split: Boolean, val progressiveHeight: Int, val videoHeight: Int)
 
     /**
-     * One file when the site's best file with both tracks is 720p or more, or when nothing better
-     * exists apart; otherwise the H.264 picture (≤ 1080p) and the AAC sound apart, joined after.
+     * One file when the site's best file with both tracks is 720p or more (by short side, so 9:16
+     * Shorts/Reels up to 1080×1920 qualify too), or when nothing better exists apart; otherwise
+     * the H.264 picture (short side ≤ 1080p) and the AAC sound apart, joined after.
      */
     private fun plan(info: JSONObject): Plan {
         val formats = info.optJSONArray("formats") ?: return Plan(false, 0, 0)
@@ -90,10 +96,13 @@ object Fetcher {
         for (k in 0 until formats.length()) {
             val f = formats.optJSONObject(k) ?: continue
             val v = f.optString("vcodec", "none"); val a = f.optString("acodec", "none")
-            val h = f.optInt("height", 0); val ext = f.optString("ext")
-            if (v != "none" && a != "none" && ext == "mp4") progressive = maxOf(progressive, h)
-            if (v.startsWith("avc1") && a == "none" && ext == "mp4" && h <= 1080) videoOnly = maxOf(videoOnly, h)
-            if (v == "none" && a != "none" && ext == "m4a") audioOnly = true
+            val w = f.optInt("width", 0); val h = f.optInt("height", 0); val ext = f.optString("ext")
+            val shortSide = if (w > 0 && h > 0) minOf(w, h) else h
+            val longSide = maxOf(w, h)
+            if (v != "none" && a != "none" && ext == "mp4") progressive = maxOf(progressive, shortSide)
+            if (v.startsWith("avc1") && a == "none" && ext == "mp4" && shortSide <= 1080 && longSide <= 1920)
+                videoOnly = maxOf(videoOnly, shortSide)
+            if (v == "none" && (a.startsWith("mp4a") || a != "none") && ext == "m4a") audioOnly = true
         }
         val split = progressive < 720 && audioOnly && videoOnly > progressive
         return Plan(split, progressive, videoOnly)
@@ -119,7 +128,7 @@ object Fetcher {
             addOption("--retries", "3")
         }
         return try {
-            attempt(context, onUpdating) {
+            attempt(context, cancelled, onUpdating) {
                 YoutubeDL.getInstance().execute(request, processId) { progress, _, _ -> onProgress(progress.toInt().coerceIn(0, 100)) }
             }
             Unit
@@ -128,14 +137,16 @@ object Fetcher {
         }
     }
 
-    /** One attempt, and a second after an update when the site turned away an old yt-dlp. */
-    private fun <T> attempt(context: Context, onUpdating: () -> Unit, block: () -> T): T = runCatching { block() }.getOrElse { first ->
-        if (!stale(first)) throw IllegalStateException(tail(first.message) ?: first.javaClass.simpleName, first)
-        Log.w(TAG, "yt-dlp turned away: updating, then trying again")
-        onUpdating()
-        runCatching { update(context) }
-        runCatching { block() }.getOrElse { second -> throw IllegalStateException(tail(second.message) ?: second.javaClass.simpleName, second) }
-    }
+    /** One attempt, and a second after an update when the site turned away an old yt-dlp (never on cancel). */
+    private fun <T> attempt(context: Context, cancelled: () -> Boolean, onUpdating: () -> Unit, block: () -> T): T =
+        runCatching { block() }.getOrElse { first ->
+            if (cancelled() || !stale(first)) throw IllegalStateException(tail(first.message) ?: first.javaClass.simpleName, first)
+            Log.w(TAG, "yt-dlp turned away: updating, then trying again")
+            onUpdating()
+            runCatching { update(context) }
+            if (cancelled()) throw IllegalStateException("cancelled", first)
+            runCatching { block() }.getOrElse { second -> throw IllegalStateException(tail(second.message) ?: second.javaClass.simpleName, second) }
+        }
 
     /** Whether what came back is a site turning away a yt-dlp it considers too old. */
     private fun stale(e: Throwable): Boolean {
@@ -165,6 +176,7 @@ object Fetcher {
     }
 
     /** yt-dlp itself, brought up to date: sites change and yt-dlp follows within days. */
+    @Synchronized
     fun update(context: Context): String {
         prepare(context)
         return YoutubeDL.getInstance().updateYoutubeDL(context.applicationContext, YoutubeDL.UpdateChannel.NIGHTLY)?.name ?: "NOTHING"

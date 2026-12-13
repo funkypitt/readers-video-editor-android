@@ -29,9 +29,8 @@ import kotlin.coroutines.resumeWithException
 
 /** What to produce, as the « produce » sheet asked for it. */
 data class ExportOptions(
-    val fade: Double,
-    /** Fade to black between passages (where the cutting method says the cut is long enough). */
-    val imageFade: Boolean,
+    /** Fade to black (or 0.5 s sound fade) between two separate kept passages; removals always stay straight cuts. */
+    val betweenFade: Boolean,
     /** The centre of the picture as a square. */
     val square: Boolean,
     /** The sound alone, as M4A: always so for a file without a picture. */
@@ -59,8 +58,9 @@ object Exporter {
         else -> 2_500_000
     }
 
-    /** The output picture's short side: the source's, never above 1080. */
-    fun outputShortSide(width: Int, height: Int): Int = minOf(1080, minOf(width, height).takeIf { it > 0 } ?: 1080)
+    /** The output picture's short side: the source's, never above 1080, always even for hardware H.264 encoders. */
+    fun outputShortSide(width: Int, height: Int): Int =
+        (minOf(1080, minOf(width, height).takeIf { it > 0 } ?: 1080) and -2).coerceAtLeast(2)
 
     fun composition(source: Uri, cuts: List<Cut>, opts: ExportOptions, hasVideo: Boolean, width: Int, height: Int): Composition {
         val video = hasVideo && !opts.soundOnly
@@ -75,10 +75,16 @@ object Exporter {
             ).build()
             val videoEffects = buildList {
                 if (video) {
-                    if (opts.square) add(Presentation.createForAspectRatio(1f, Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP))
-                    if (minOf(width, height) > 1080 || opts.square) add(Presentation.createForShortSide(short))
-                    if (opts.imageFade && opts.fade > 0 && (c.vi || c.vo))
-                        add(FadeToBlack(c.vi, c.vo, minOf(opts.fade, length / 2), length, "piece $k"))
+                    if (opts.square) {
+                        add(Presentation.createForAspectRatio(1f, Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP))
+                        add(Presentation.createForShortSide(short))
+                    } else if (minOf(width, height) > 1080) {
+                        add(Presentation.createForShortSide(short))
+                    } else if (width > 0 && height > 0 && ((width and 1) != 0 || (height and 1) != 0)) {
+                        add(Presentation.createForWidthAndHeight((width and -2).coerceAtLeast(2), (height and -2).coerceAtLeast(2), Presentation.LAYOUT_SCALE_TO_FIT))
+                    }
+                    if (opts.betweenFade && (c.vi || c.vo))
+                        add(FadeToBlack(c.vi, c.vo, minOf(com.freedomfighter.readersvideoeditor.cut.C.PASSAGE_FADE, length / 2), length, "piece $k"))
                 }
             }
             EditedMediaItem.Builder(item)
@@ -87,9 +93,13 @@ object Exporter {
                 .build()
         }
         val sequence = if (video) EditedMediaItemSequence.withAudioAndVideoFrom(items) else EditedMediaItemSequence.withAudioFrom(items)
-        return Composition.Builder(sequence)
-            .setHdrMode(Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL)
-            .build()
+        val builder = Composition.Builder(sequence)
+        if (video) {
+            val hdr = if (android.os.Build.VERSION.SDK_INT >= 31) Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_MEDIACODEC
+                      else Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL
+            builder.setHdrMode(hdr)
+        }
+        return builder.build()
     }
 
     /**

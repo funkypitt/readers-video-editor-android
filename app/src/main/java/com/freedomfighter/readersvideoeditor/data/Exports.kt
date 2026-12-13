@@ -14,12 +14,16 @@ import java.io.File
  */
 object Exports {
     private fun dir(context: Context) = File(context.cacheDir, "exports")
+    private fun mediaScratchDir(context: Context) = File(context.cacheDir, "export")
 
-    fun cleanUp(context: Context) { dir(context).listFiles()?.forEach { it.delete() } }
+    fun cleanUp(context: Context, cleanMediaScratch: Boolean = true) {
+        dir(context).listFiles()?.forEach { it.delete() }
+        if (cleanMediaScratch) mediaScratchDir(context).listFiles()?.forEach { it.delete() }
+    }
 
     /** Writes the text to the chosen document and keeps the copy to share. False when the document could not be written. */
     fun save(context: Context, uri: Uri, name: String, text: String): Boolean {
-        cleanUp(context)
+        cleanUp(context, cleanMediaScratch = false)
         val written = runCatching {
             // "wt", not the default: written over a longer file, plain "w" leaves the end of the
             // old one after the new — a file no other program can read.

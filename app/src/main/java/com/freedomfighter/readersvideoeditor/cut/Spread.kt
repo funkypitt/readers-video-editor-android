@@ -5,19 +5,78 @@ package com.freedomfighter.readersvideoeditor.cut
  * (desktop: `words_of`, `_strength`, `_spread`, `spread_words`).
  */
 object Spread {
-    /** The words of a text; a punctuation mark standing alone stays with its word. */
+    fun isCjk(ch: Char): Boolean {
+        val cp = ch.code
+        return cp in 0x3001..0x30FF || cp in 0x3400..0x4DBF || cp in 0x4E00..0x9FFF ||
+            cp in 0xF900..0xFAFF || cp in 0xFF01..0xFF60
+    }
+
+    fun joinWords(words: List<String>): String {
+        if (words.isEmpty()) return ""
+        val sb = StringBuilder(words[0])
+        for (k in 1 until words.size) {
+            val prev = words[k - 1]
+            val w = words[k]
+            if (prev.isNotEmpty() && w.isNotEmpty() && isCjk(prev.last()) && isCjk(w[0])) sb.append(w)
+            else { sb.append(' '); sb.append(w) }
+        }
+        return sb.toString()
+    }
+
+    private const val OPENERS = "«“([¿¡「『（【"
+
+    private fun splitCjkChunk(chunk: String): List<String> {
+        if (chunk.none(::isCjk)) return listOf(chunk)
+        val trailers = (C.PUNCTUATION + C.CLOSERS.trim()).toSet()
+        val out = ArrayList<String>()
+        val buf = StringBuilder()
+        var mode: String? = null
+        for (ch in chunk) {
+            when {
+                ch in OPENERS -> {
+                    if (buf.isNotEmpty()) { out += buf.toString(); buf.setLength(0); mode = null }
+                    buf.append(ch); mode = "open"
+                }
+                ch in trailers -> {
+                    if (buf.isNotEmpty()) buf.append(ch)
+                    else if (out.isNotEmpty()) out[out.size - 1] = out.last() + ch
+                    else buf.append(ch)
+                }
+                isCjk(ch) -> {
+                    if (mode == "latin" && buf.isNotEmpty()) { out += buf.toString(); buf.setLength(0) }
+                    buf.append(ch); mode = "cjk"
+                    val cjkCount = buf.count { isCjk(it) && it !in OPENERS && it !in trailers }
+                    if (cjkCount >= 2) { out += buf.toString(); buf.setLength(0); mode = null }
+                }
+                else -> {
+                    if (mode == "cjk" && buf.isNotEmpty()) { out += buf.toString(); buf.setLength(0) }
+                    buf.append(ch); mode = "latin"
+                }
+            }
+        }
+        if (buf.isNotEmpty()) {
+            val rem = buf.toString()
+            if (rem.all { it in trailers } && out.isNotEmpty()) out[out.size - 1] = out.last() + rem
+            else out += rem
+        }
+        return out.ifEmpty { listOf(chunk) }
+    }
+
+    /** The words of a text; a punctuation mark standing alone stays with its word, and unspaced CJK breaks into short units. */
     fun wordsOf(text: String): List<String> {
         val words = ArrayList<String>()
         var opening = ""
-        for (m in Py.split(text)) {
-            if (m.none { Py.isAlnum(it) }) {
-                // Joined by a no-break space, as the desktop does: the mark never starts a line alone.
-                if (m[0] in "«“([¿¡" || words.isEmpty()) opening += "$m\u00a0"
-                else words[words.size - 1] = words.last() + "\u00a0" + m
-                continue
+        for (raw in Py.split(text)) {
+            for (m in splitCjkChunk(raw)) {
+                if (m.none { Py.isAlnum(it) || isCjk(it) }) {
+                    // Joined by a no-break space, as the desktop does: the mark never starts a line alone.
+                    if (m[0] in OPENERS || words.isEmpty()) opening += "$m\u00a0"
+                    else words[words.size - 1] = words.last() + "\u00a0" + m
+                    continue
+                }
+                words += opening + m
+                opening = ""
             }
-            words += opening + m
-            opening = ""
         }
         return words
     }

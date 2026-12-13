@@ -30,4 +30,15 @@ class RemoteSkipsTest {
             RemoteSkips.parse(body, "dQw4w9WgXcQ"))
         assertEquals(emptyList<RemoteSkips.Segment>(), RemoteSkips.parse(body, "missing"))
     }
+
+    @Test fun addressInStripsTrailingPunctuation() {
+        assertEquals(
+            "https://youtu.be/dQw4w9WgXcQ",
+            com.freedomfighter.readersvideoeditor.net.Fetcher.addressIn("Regarde ça (https://youtu.be/dQw4w9WgXcQ)."),
+        )
+        assertEquals(
+            "https://x.com/i/status/123",
+            com.freedomfighter.readersvideoeditor.net.Fetcher.addressIn("Voir https://x.com/i/status/123!"),
+        )
+    }
 }

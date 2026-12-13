@@ -20,13 +20,13 @@ class App : Application() {
         Exports.cleanUp(this)
     }
 
-    /** Where a project stands, as its row says it: from the work in hand, else from its files. */
-    fun stateOf(p: Project): ProjectState = when {
+    /** Where a project stands, as its row says it: from the work in hand, else from [savedProgress]. */
+    fun stateOf(p: Project, savedProgress: Int? = null): ProjectState = when {
         Live.running(p.id) -> ProjectState.Working(Live.percent)
         p.id in Live.waiting -> ProjectState.Waiting
         p.stage == Stage.READY -> ProjectState.Ready
         p.stage == Stage.NEW -> ProjectState.New
         com.freedomfighter.readersvideoeditor.ui.isFinal(p.error) -> ProjectState.NoSpeech
-        else -> ProjectState.Stopped(Prepare.progress(projects, p))
+        else -> ProjectState.Stopped(savedProgress ?: Prepare.progress(projects, p))
     }
 }

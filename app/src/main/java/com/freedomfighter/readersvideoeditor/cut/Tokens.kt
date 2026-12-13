@@ -44,25 +44,87 @@ object Tokens {
 
     /**
      * Phrases → tokens: the words of each phrase spread over the moments the voice speaks inside
-     * it, measured in the sound, the ends of sentences on its pauses (desktop: `tokens_from_srt`).
+     * it, measured in the sound against the recording's room floor, the ends of sentences on its
+     * punctuation (or cues when unpunctuated) with paragraph breathing (desktop: `tokens_from_srt`).
      */
     fun fromCues(cues: List<Cue>, sound: Sound, duration: Double): List<Token> {
         val sr = sound.rate
+        val texts = cues.map { Spread.wordsOf(it.text) }
+        val count = texts.sumOf { it.size }
+        val punctuated = texts.sumOf { ws -> ws.count { Spread.strength(it) == 2 } } * C.SRT_SENTENCE_WORDS >= count
         val words = ArrayList<Word>()
         var sentence = 0
-        for (cue in cues) {
+        var since = 0
+        val level = Speech.voiceThreshold(sound)
+        for ((idx, cue) in cues.withIndex()) {
+            val ws = texts[idx]
             val a = maxOf(0L, (cue.start * sr).toLong())
             val b = minOf(sound.frames, (cue.end * sr).toLong())
             val moments = if (b - a > sr / 10) {
-                Speech.moments(sound.read(a, (b - a).toInt()), sr).map { doubleArrayOf(cue.start + it[0], cue.start + it[1]) }
+                Speech.moments(sound.read(a, (b - a).toInt()), sr, level).map { doubleArrayOf(cue.start + it[0], cue.start + it[1]) }
             } else listOf(doubleArrayOf(cue.start, cue.end))
-            for (p in Spread.spreadWords(Spread.wordsOf(cue.text), moments)) {
+            var ended = false
+            for (p in Spread.spreadWords(ws, moments)) {
                 words += Word(p.word, p.start, p.end, sentence)
-                if (Spread.strength(p.word) == 2) sentence++
+                ended = Spread.strength(p.word) == 2
+                since = if (ended) 0 else since + 1
+                if (ended) sentence++
             }
-            sentence++
+            if (!ended && (!punctuated || since >= C.SRT_SENTENCE_WORDS)) {
+                sentence++
+                since = 0
+            }
         }
-        return fromWords(words, duration)
+        return fromWords(breathe(words), duration)
+    }
+
+    /**
+     * Words placed from subtitles or phrase segments → the same, with the 0.25 s breath the page's
+     * paragraph rule needs after 900 characters when a sentence ends without a measured pause
+     * (desktop: `breathe`).
+     */
+    fun breathe(words: List<Word>): List<Word> {
+        var chars = 0
+        val need = 0.25
+        for ((i, w) in words.withIndex()) {
+            if (i > 0) {
+                val prev = words[i - 1]
+                var gap = maxOf(0.0, w.start - prev.end)
+                val newSentence = w.sentence != prev.sentence
+                if (newSentence && chars >= 900 && gap < need) {
+                    prev.end -= minOf(need - gap, 0.6 * (prev.end - prev.start))
+                    w.start += minOf(maxOf(0.0, need + 0.001 - (w.start - prev.end)), 0.6 * (w.end - w.start))
+                    gap = w.start - prev.end
+                }
+                if (gap >= C.PAUSE_GAP || Ads.startsParagraph(gap, newSentence, chars)) chars = 0
+            }
+            chars += w.text.length + 1
+        }
+        return words
+    }
+
+    private val SRT_CUE = Regex(
+        """(?:(\d+):)?(\d\d):(\d\d)[,.](\d{1,3})\s*-->\s*(?:(\d+):)?(\d\d):(\d\d)[,.](\d{1,3})[^\n]*\n(.*)""",
+        setOf(RegexOption.DOT_MATCHES_ALL),
+    )
+    private val SRT_TAGS = Regex("""</?(?:[biu]|font\b[^>]*)>|\{\\[^}]*\}""", RegexOption.IGNORE_CASE)
+
+    /** SRT (or the cue lines of a WebVTT) → [Cue]s sorted by time (desktop: `read_srt`). */
+    fun readSrt(rawIn: String): List<Cue> {
+        val raw = rawIn.removePrefix("\uFEFF").replace("\r", "")
+        val cues = ArrayList<Cue>()
+        for (block in raw.split(Regex("""\n\s*\n"""))) {
+            val m = SRT_CUE.find(block) ?: continue
+            val g = m.groupValues
+            val h1 = g[1].toIntOrNull() ?: 0
+            val start = h1 * 3600.0 + g[2].toInt() * 60.0 + g[3].toInt() + g[4].padEnd(3, '0').toInt() / 1000.0
+            val h2 = g[5].toIntOrNull() ?: 0
+            val end = h2 * 3600.0 + g[6].toInt() * 60.0 + g[7].toInt() + g[8].padEnd(3, '0').toInt() / 1000.0
+            val text = Py.split(SRT_TAGS.replace(g[9], "")).joinToString(" ")
+            if (text.isNotEmpty() && end > start) cues += Cue(start, end, text)
+        }
+        cues.sortWith(compareBy<Cue> { it.start }.thenBy { it.end }.thenBy { it.text })
+        return cues
     }
 
     /**

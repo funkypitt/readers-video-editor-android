@@ -1577,6 +1577,190 @@ T = {
         "pt": 'manter',
         "ru": 'оставить',
     },
+    "tool_strike": {
+        "en": 'strike out',
+        "fr": 'rayer',
+        "de": 'streichen',
+        "es": 'tachar',
+        "pt": 'riscar',
+        "ru": 'вычеркнуть',
+    },
+    "pick_last_strike": {
+        "en": 'Now touch the last word to strike out.',
+        "fr": 'Touchez maintenant le dernier mot à rayer.',
+        "de": 'Tippen Sie jetzt auf das letzte zu streichende Wort.',
+        "es": 'Toque ahora la última palabra que tachar.',
+        "pt": 'Toque agora na última palavra a riscar.',
+        "ru": 'Теперь коснитесь последнего слова, которое нужно вычеркнуть.',
+    },
+    "between_row": {
+        "en": 'between kept passages: %1$s',
+        "fr": 'entre deux passages gardés : %1$s',
+        "de": 'zwischen behaltenen Stellen: %1$s',
+        "es": 'entre pasajes guardados: %1$s',
+        "pt": 'entre passagens mantidas: %1$s',
+        "ru": 'между фрагментами: %1$s',
+    },
+    "between_straight": {
+        "en": 'straight cut',
+        "fr": 'coupe franche',
+        "de": 'harter Schnitt',
+        "es": 'corte seco',
+        "pt": 'corte seco',
+        "ru": 'прямая склейка',
+    },
+    "between_fade": {
+        "en": 'fade to black',
+        "fr": 'fondu au noir',
+        "de": 'Abblende',
+        "es": 'fundido a negro',
+        "pt": 'fade para preto',
+        "ru": 'затемнение',
+    },
+    "between_fade_sound": {
+        "en": 'soft fade',
+        "fr": 'fondu doux',
+        "de": 'sanfte Blende',
+        "es": 'fundido suave',
+        "pt": 'fade suave',
+        "ru": 'плавный переход',
+    },
+    "between_hint": {
+        "en": 'what is removed or struck out always stays a straight cut',
+        "fr": 'ce qui est retiré ou rayé reste toujours une coupe franche',
+        "de": 'Entferntes oder Gestrichenes bleibt immer ein harter Schnitt',
+        "es": 'lo que se quita o se tacha sigue siendo siempre un corte seco',
+        "pt": 'o que é retirado ou riscado fica sempre um corte seco',
+        "ru": 'вырезанное или вычеркнутое всегда остаётся прямой склейкой',
+    },
+    "no_words_clock": {
+        "en": '(without words, %1$s)',
+        "fr": '(sans paroles, %1$s)',
+        "de": '(ohne Worte, %1$s)',
+        "es": '(sin palabras, %1$s)',
+        "pt": '(sem palavras, %1$s)',
+        "ru": '(без слов, %1$s)',
+    },
+    "open_subtitles": {
+        "en": 'subtitles (.srt)',
+        "fr": 'sous-titres (.srt)',
+        "de": 'Untertitel (.srt)',
+        "es": 'subtítulos (.srt)',
+        "pt": 'legendas (.srt)',
+        "ru": 'субтитры (.srt)',
+    },
+    "open_subtitles_hint": {
+        "en": 'places the words on the sound without transcribing',
+        "fr": 'place les mots sur le son sans transcrire',
+        "de": 'legt die Wörter ohne Transkription auf den Ton',
+        "es": 'coloca las palabras sobre el sonido sin transcribir',
+        "pt": 'coloca as palavras no som sem transcrever',
+        "ru": 'расставляет слова по звуку без расшифровки',
+    },
+    "error_empty_srt": {
+        "en": 'No timed subtitles were found in this file.',
+        "fr": "Aucun sous-titre minuté n'a été trouvé dans ce fichier.",
+        "de": 'In dieser Datei wurden keine zeitcodierten Untertitel gefunden.',
+        "es": 'No se encontraron subtítulos con tiempos en este archivo.',
+        "pt": 'Não foram encontrados subtítulos com tempos neste ficheiro.',
+        "ru": 'В этом файле не найдено субтитров с метками времени.',
+    },
+    "find_in_text": {
+        "en": 'find in the text',
+        "fr": 'chercher dans le texte',
+        "de": 'im Text suchen',
+        "es": 'buscar en el texto',
+        "pt": 'procurar no texto',
+        "ru": 'найти в тексте',
+    },
+    "find_placeholder": {
+        "en": 'word or phrase…',
+        "fr": 'mot ou expression…',
+        "de": 'Wort oder Stelle …',
+        "es": 'palabra o frase…',
+        "pt": 'palavra ou frase…',
+        "ru": 'слово или фраза…',
+    },
+    "find_none": {
+        "en": 'not found',
+        "fr": 'introuvable',
+        "de": 'nicht gefunden',
+        "es": 'no encontrado',
+        "pt": 'não encontrado',
+        "ru": 'не найдено',
+    },
+    "next_marked": {
+        "en": 'next marked passage',
+        "fr": 'passage surligné suivant',
+        "de": 'nächste markierte Stelle',
+        "es": 'siguiente pasaje marcado',
+        "pt": 'próxima passagem marcada',
+        "ru": 'следующий отмеченный фрагмент',
+    },
+    "clear_marks": {
+        "en": 'clear all marks',
+        "fr": 'effacer toutes les marques',
+        "de": 'alle Markierungen löschen',
+        "es": 'borrar todas las marcas',
+        "pt": 'apagar todas as marcas',
+        "ru": 'очистить все отметки',
+    },
+    "save_transcript": {
+        "en": 'save the text',
+        "fr": 'enregistrer le texte',
+        "de": 'Text speichern',
+        "es": 'guardar el texto',
+        "pt": 'guardar o texto',
+        "ru": 'сохранить текст',
+    },
+    "share_transcript_title": {
+        "en": 'Share the transcript',
+        "fr": 'Partager la transcription',
+        "de": 'Transkript teilen',
+        "es": 'Compartir la transcripción',
+        "pt": 'Partilhar a transcrição',
+        "ru": 'Поделиться текстом',
+    },
+    "transcript_saved": {
+        "en": 'Transcript saved.',
+        "fr": 'Transcription enregistrée.',
+        "de": 'Transkript gespeichert.',
+        "es": 'Transcripción guardada.',
+        "pt": 'Transcrição guardada.',
+        "ru": 'Текст сохранён.',
+    },
+    "view_log": {
+        "en": 'log',
+        "fr": 'journal',
+        "de": 'Protokoll',
+        "es": 'registro',
+        "pt": 'registo',
+        "ru": 'журнал',
+    },
+    "model_busy": {
+        "en": 'in use right now',
+        "fr": "en cours d'utilisation",
+        "de": 'gerade in Gebrauch',
+        "es": 'en uso ahora mismo',
+        "pt": 'em uso neste momento',
+        "ru": 'сейчас используется',
+    },
+    "fetched_ready": {
+        "en": 'Video fetched: %1$s',
+        "fr": 'Vidéo téléchargée : %1$s',
+        "de": 'Video geladen: %1$s',
+        "es": 'Vídeo descargado: %1$s',
+        "pt": 'Vídeo transferido: %1$s',
+        "ru": 'Видео загружено: %1$s',
+    },
+    "log_fade_between": {
+        "en": 'fade to black between kept passages (%1$s), straight cut on removals',
+        "fr": 'fondu au noir entre les passages gardés (%1$s), coupe franche sur les retraits',
+        "de": 'Abblende zwischen behaltenen Stellen (%1$s), harter Schnitt bei Entferntem',
+        "es": 'fundido a negro entre pasajes guardados (%1$s), corte seco en lo quitado',
+        "pt": 'fade para preto entre passagens mantidas (%1$s), corte seco no retirado',
+        "ru": 'затемнение между фрагментами (%1$s), прямая склейка на вырезах',
+    },
 }
 
 # Texts that change with a number: Android's quantities for each language.
@@ -1670,6 +1854,17 @@ def esc(v):
 
 
 def main():
+    import re
+    ph = re.compile(r"%\d+\$[0-9.]*[sdf]|%%")
+    for table in (T, PRIVE):
+        for key, values in table.items():
+            ref = sorted(ph.findall(values["en"]))
+            for lang in LANGS:
+                if lang not in values:
+                    raise SystemExit(f"{key}: missing {lang}")
+                got = sorted(ph.findall(values[lang]))
+                if got != ref:
+                    raise SystemExit(f"{key} ({lang}): placeholders {got} != {ref}")
     res = Path(__file__).resolve().parent.parent / "app/src/main/res"
     for lang in LANGS:
         d = res / ("values" if lang == "en" else "values-" + lang)

@@ -114,19 +114,29 @@ def main():
     write("meta.json", {"rate": SR, "duration": duration, "cues": cues,
                         "made_with": "readers-video-editor " + rve.VERSION, "numpy": np.__version__})
 
-    # speech_moments: the whole file, and each phrase on its own.
-    cases = [{"a": 0, "b": len(x)}]
+    # voice_threshold & speech_moments: the whole file, and each phrase on its own.
+    vt_whole = rve.voice_threshold(x, SR)
+    vt_cases = [
+        {"a": 0, "b": len(x), "out": vt_whole},
+        {"a": int(cues[0][0] * SR), "b": int(cues[2][1] * SR), "out": rve.voice_threshold(x[int(cues[0][0] * SR):int(cues[2][1] * SR)], SR)},
+        {"a": 0, "b": int(0.03 * SR), "out": rve.voice_threshold(x[:int(0.03 * SR)], SR)},
+    ]
+    write("voice_threshold.json", vt_cases)
+
+    cases = [{"a": 0, "b": len(x), "threshold": None}, {"a": 0, "b": len(x), "threshold": vt_whole}]
     for c in cues:
-        cases.append({"a": int(c[0] * SR), "b": int(c[1] * SR)})
-    cases.append({"a": int(1.0 * SR), "b": int(1.03 * SR)})       # too short: under five frames
+        cases.append({"a": int(c[0] * SR), "b": int(c[1] * SR), "threshold": None})
+        cases.append({"a": int(c[0] * SR), "b": int(c[1] * SR), "threshold": vt_whole})
+    cases.append({"a": int(1.0 * SR), "b": int(1.03 * SR), "threshold": None})       # too short: under five frames
     for case in cases:
-        case["out"] = [[a, b] for a, b in rve.speech_moments(x[case["a"]:case["b"]], SR)]
+        case["out"] = [[a, b] for a, b in rve.speech_moments(x[case["a"]:case["b"]], SR, case["threshold"])]
     write("speech_moments.json", cases)
 
     # words_of and _strength
     texts = [p[1] for p in PHRASES] + [
         "« Bonjour », dit-il .", "— Oui ? Non !", "l'eau, 3,5 km… ensuite", "¿Qué tal? ¡Bien!",
         "   ", ") seul au début", "fin entre guillemets.»", "a b c", "x²  ½ Ⅻ", "« »",
+        "今日はいい天気ですね。明日も晴れるかな？", "欢迎来到这个演示，我们开始吧！", "東京2026年「テスト」",
     ]
     write("words_of.json", [{"text": t, "out": rve.words_of(t),
                              "strength": [rve._strength(w) for w in rve.words_of(t)]} for t in texts])
@@ -146,10 +156,23 @@ def main():
         case["out"] = [[w, d, f] for w, d, f in rve.spread_words(case["words"], case["moments"])]
     write("spread_words.json", cases)
 
-    # tokens_from_srt: the phrases as they are, and loosened as whisper's segments often are.
+    # tokens_from_srt: the phrases as they are, loosened, unpunctuated, and a >900-char run for breathe().
     loose = [[max(0.0, a - 0.2), min(duration, b + 0.3), t] for a, b, t in cues]
+    unpunct = [[a, b, t.translate(str.maketrans("", "", ".!?…"))] for a, b, t in cues]
+    long_cues = []
+    for rep in range(5):
+        for a, b, t in cues:
+            s0 = min(duration - 0.2, (rep * 3.5 + a * 0.15) % max(1.0, duration - 1.5))
+            s1 = min(duration, s0 + 0.8)
+            long_cues.append([round(s0, 3), round(s1, 3), t])
+    long_cues.sort(key=lambda q: q[0])
+    for idx in range(1, len(long_cues)):
+        if long_cues[idx][0] < long_cues[idx - 1][1]:
+            long_cues[idx][0] = long_cues[idx - 1][1]
+            long_cues[idx][1] = min(duration, long_cues[idx][0] + 0.35)
+    long_cues = [q for q in long_cues if q[1] > q[0] + 0.05]
     srt_cases = []
-    for cs in (cues, loose):
+    for cs in (cues, loose, unpunct, long_cues):
         srt_cases.append({"cues": cs, "duration": duration,
                           "out": tok(rve.tokens_from_srt([tuple(c) for c in cs], str(marker), duration))})
     write("tokens_from_srt.json", srt_cases)
@@ -190,17 +213,23 @@ def main():
          "out": [int(v) for v in rve.piece_bounds(long[:400 * SR], SR, 300.0, 20.0)]},
     ])
 
-    # quiet_point
+    # quiet_point & cut_point
     sf = FakeSoundFile(x)
     cases = []
+    cp_cases = []
     for c in cues:
         a, b = c[0], c[1]
         for lo, hi, aim in [(a - 0.5, a + 0.2, a - 0.1), (b - 0.3, b + 0.6, b + 0.2), (a, b, (a + b) / 2),
                             (a + 0.3, a + 0.31, a), (max(0, a - 1.4), a, a - 0.7)]:
             cases.append({"a": lo, "b": hi, "aim": aim, "out": rve.quiet_point(sf, lo, hi, aim)})
+            cp_cases.append({"lo": max(0.0, lo), "hi": max(0.0, hi), "aim": max(0.0, aim), "kept": None,
+                             "out": rve.cut_point(sf, max(0.0, lo), max(0.0, hi), max(0.0, aim), None)})
+            cp_cases.append({"lo": max(0.0, lo), "hi": max(0.0, hi), "aim": max(0.0, aim), "kept": [a, min(b, a + 0.45)],
+                             "out": rve.cut_point(sf, max(0.0, lo), max(0.0, hi), max(0.0, aim), (a, min(b, a + 0.45)))})
     cases.append({"a": 0.0, "b": 0.02, "aim": 0.5, "out": rve.quiet_point(sf, 0.0, 0.02, 0.5)})
     cases.append({"a": duration - 0.2, "b": duration + 0.5, "aim": duration, "out": rve.quiet_point(sf, duration - 0.2, duration + 0.5, duration)})
     write("quiet_point.json", cases)
+    write("cut_point.json", cp_cases)
 
     # clean_ranges and complement
     cases = []
@@ -238,12 +267,23 @@ def main():
             [[w, w] for w in word_idx[5:9]],                  # neighbouring single words
         ]
         for ranges in selections:
-            for fade in (0.0, 0.5, 1.5):
+            for fade, pfade in ((rve.SOUND_FADE, 0.0), (rve.SOUND_FADE, rve.PASSAGE_FADE), (0.0, 0.0), (0.5, 0.5)):
                 for inverse in (False, True):
                     cuts = rve.compute_cuts(str(marker), [list(t) for t in tokens], ranges, fade, duration,
-                                            inverse=inverse, estimated=estimated)
-                    cases.append({"tokens": name, "ranges": ranges, "fade": fade, "inverse": inverse,
-                                  "estimated": estimated, "out": cuts})
+                                            inverse=inverse, estimated=estimated, passage_fade=pfade)
+                    cases.append({"tokens": name, "ranges": ranges, "fade": fade, "passage_fade": pfade,
+                                  "inverse": inverse, "estimated": estimated, "struck": [], "out": cuts})
+        # Two-pen keep + struck case: keep sentences 1..3, strike two words in sentence 2
+        s_lo, s_hi = sentence_ranges[1][0], sentence_ranges[3][1]
+        st_lo = min(s_hi - 1, sentence_ranges[2][0] + 1)
+        st_hi = min(s_hi - 1, st_lo + 1)
+        kept_with_hole = [[s_lo, st_lo - 1], [st_hi + 1, s_hi]]
+        removed = [st_lo <= k <= st_hi for k in range(n)]
+        for pfade in (0.0, rve.PASSAGE_FADE):
+            cuts = rve.compute_cuts(str(marker), [list(t) for t in tokens], kept_with_hole, rve.SOUND_FADE, duration,
+                                    inverse=False, estimated=estimated, removed=removed, passage_fade=pfade)
+            cases.append({"tokens": name, "ranges": kept_with_hole, "fade": rve.SOUND_FADE, "passage_fade": pfade,
+                          "inverse": False, "estimated": estimated, "struck": [[st_lo, st_hi]], "out": cuts})
     write("compute_cuts.json", {"tokens": {k: v[0] for k, v in sets.items()}, "cases": cases})
 
     soundfile.SoundFile = original_sf

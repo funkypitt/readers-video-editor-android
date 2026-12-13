@@ -27,25 +27,24 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
+import com.freedomfighter.readersvideoeditor.data.Exports
 import com.freedomfighter.readersvideoeditor.data.NotUsable
+import com.freedomfighter.readersvideoeditor.data.Stage
+import com.freedomfighter.readersvideoeditor.net.Fetcher
 import com.freedomfighter.readersvideoeditor.ui.Busy
 import com.freedomfighter.readersvideoeditor.ui.HomeScreen
 import com.freedomfighter.readersvideoeditor.ui.LocalColors
 import com.freedomfighter.readersvideoeditor.ui.Nav
 import com.freedomfighter.readersvideoeditor.ui.Notice
-import com.freedomfighter.readersvideoeditor.ui.Page
 import com.freedomfighter.readersvideoeditor.ui.ReaderTheme
 import com.freedomfighter.readersvideoeditor.ui.Screen
-import com.freedomfighter.readersvideoeditor.ui.SetupScreen
 import com.freedomfighter.readersvideoeditor.ui.SettingsScreen
-import com.freedomfighter.readersvideoeditor.ui.WorkshopScreen
-import com.freedomfighter.readersvideoeditor.data.Stage
-import com.freedomfighter.readersvideoeditor.ui.Small
+import com.freedomfighter.readersvideoeditor.ui.SetupScreen
 import com.freedomfighter.readersvideoeditor.ui.T
 import com.freedomfighter.readersvideoeditor.ui.TextRow
+import com.freedomfighter.readersvideoeditor.ui.WorkshopScreen
 import com.freedomfighter.readersvideoeditor.ui.rowPadH
 import com.freedomfighter.readersvideoeditor.ui.sizeText
-import com.freedomfighter.readersvideoeditor.net.Fetcher
 import com.freedomfighter.readersvideoeditor.work.Live
 import com.freedomfighter.readersvideoeditor.work.WorkService
 import kotlinx.coroutines.Dispatchers
@@ -63,6 +62,8 @@ class MainActivity : ComponentActivity() {
     var busy by mutableStateOf<Busy?>(null)
 
     private var relinking: String? = null
+    private var srtProjectId: String? = null
+    private var pendingTranscript: Pair<String, String>? = null
 
     private val picker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) openPicked(uri)
@@ -76,11 +77,36 @@ class MainActivity : ComponentActivity() {
             if (!ok) notice = getString(R.string.source_other)
         }
     }
+    private val srtPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val id = srtProjectId ?: return@registerForActivityResult
+        srtProjectId = null
+        if (uri != null) startImportSrt(id, uri)
+    }
+    private val transcriptSaver = registerForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+        val (name, text) = pendingTranscript ?: return@registerForActivityResult
+        pendingTranscript = null
+        if (uri == null) return@registerForActivityResult
+        lifecycleScope.launch {
+            val ok = withContext(Dispatchers.IO) { Exports.save(this@MainActivity, uri, name, text) }
+            if (ok) {
+                notice = getString(R.string.transcript_saved)
+                Exports.share(this@MainActivity, name, "text/plain", getString(R.string.share_transcript_title))
+            } else {
+                notice = getString(R.string.error_not_readable)
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        if (savedInstanceState == null) handle(intent)
+        if (savedInstanceState == null) {
+            handle(intent)
+        } else {
+            nav.restore(savedInstanceState.getStringArrayList("nav_stack"))
+            relinking = savedInstanceState.getString("relinking")
+            srtProjectId = savedInstanceState.getString("srt_project")
+        }
         setContent {
             val settings by app.prefs.settings.collectAsState()
             ReaderTheme(settings) {
@@ -94,16 +120,32 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 BackHandler(enabled = nav.stack.size > 1) { nav.back() }
-                // A video fetched from an address opens on its page as soon as it is here.
+                // A video fetched from an address opens on its page when on Home; if the person is
+                // already working in another screen, announce it without pulling them away.
                 LaunchedEffect(Live.fetched) {
                     val id = Live.fetched
-                    if (id.isNotBlank()) { Live.fetched = ""; nav.home(); openProject(id) }
+                    if (id.isNotBlank()) {
+                        Live.fetched = ""
+                        if (nav.current is Screen.Home) {
+                            openProject(id)
+                        } else {
+                            val title = app.projects.get(id)?.name.orEmpty()
+                            if (title.isNotBlank()) notice = getString(R.string.fetched_ready, title)
+                        }
+                    }
                 }
                 Screens()
                 busy?.let { BusyOverlay(it) }
                 Notice(notice) { notice = "" }
             }
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putStringArrayList("nav_stack", nav.toStrings())
+        relinking?.let { outState.putString("relinking", it) }
+        srtProjectId?.let { outState.putString("srt_project", it) }
     }
 
     @Composable
@@ -162,6 +204,19 @@ class MainActivity : ComponentActivity() {
         runCatching { relinker.launch(arrayOf("video/*", "audio/*")) }
     }
 
+    fun pickSubtitles(projectId: String) {
+        srtProjectId = projectId
+        runCatching {
+            srtPicker.launch(arrayOf("application/x-subrip", "text/vtt", "text/plain", "*/*"))
+        }
+    }
+
+    fun saveTranscript(stem: String, text: String) {
+        val safe = stem.replace(Regex("[\\\\/:*?\"<>|\\n\\r\\t]"), " ").trim().ifBlank { "transcript" }.take(80) + ".txt"
+        pendingTranscript = safe to text
+        runCatching { transcriptSaver.launch(safe) }
+    }
+
     fun openProject(id: String) {
         app.projects.touch(id)
         nav.go(Screen.Project(id))
@@ -197,10 +252,17 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun askNotificationsIfNeeded() {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            runCatching { notifications.launch(android.Manifest.permission.POST_NOTIFICATIONS) }
+        }
+    }
+
     /** Produces a project's edit; the notification follows it once the app is left. */
     fun startExport(id: String, opts: com.freedomfighter.readersvideoeditor.export.ExportOptions) {
-        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
-            runCatching { notifications.launch(android.Manifest.permission.POST_NOTIFICATIONS) }
+        askNotificationsIfNeeded()
         if (Live.errorProjectId == id) { Live.error = ""; Live.errorProjectId = "" }
         WorkService.export(this, id, opts)
     }
@@ -208,14 +270,16 @@ class MainActivity : ComponentActivity() {
     /** The private build: fetches the video at [url] into a new project, which opens once it is here. */
     fun startFetch(url: String) {
         if (!Fetcher.AVAILABLE) return
-        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
-            runCatching { notifications.launch(android.Manifest.permission.POST_NOTIFICATIONS) }
+        askNotificationsIfNeeded()
         WorkService.fetch(this, url)
     }
 
     fun deleteProject(id: String) {
-        if (Live.busy(id)) WorkService.cancel(this)
-        app.projects.delete(id)
+        if (Live.busy(id)) {
+            WorkService.cancelProject(this, id, delete = true)
+        } else {
+            lifecycleScope.launch(Dispatchers.IO) { app.projects.delete(id) }
+        }
         nav.home()
     }
 
@@ -226,12 +290,18 @@ class MainActivity : ComponentActivity() {
      * pressed the button that says the model is downloaded first.
      */
     fun startPrepare(id: String, fetchModel: Boolean) {
-        // The notification is where the work can be followed and stopped once the app is left;
-        // asked for once, and the work goes on without it if refused.
-        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
-            runCatching { notifications.launch(android.Manifest.permission.POST_NOTIFICATIONS) }
+        askNotificationsIfNeeded()
         app.projects.update(id) { it.copy(error = "") }
+        if (Live.errorProjectId == id) { Live.error = ""; Live.errorProjectId = "" }
         WorkService.prepare(this, id, fetchModel)
+    }
+
+    /** Places the words of an `.srt` file onto [id]'s sound without running Whisper. */
+    fun startImportSrt(id: String, srtUri: Uri) {
+        askNotificationsIfNeeded()
+        app.projects.update(id) { it.copy(error = "") }
+        if (Live.errorProjectId == id) { Live.error = ""; Live.errorProjectId = "" }
+        WorkService.importSrt(this, id, srtUri)
     }
 
     private fun why(e: Exception): String = when ((e as? NotUsable)?.reason) {

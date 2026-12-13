@@ -13,6 +13,7 @@ fun errorText(ctx: Context, code: String): String {
         "NO_SPACE" -> ctx.getString(R.string.error_no_space, sizeText(ctx, detail.toLongOrNull() ?: 0))
         "SOURCE_GONE" -> ctx.getString(R.string.error_source)
         "NO_SPEECH" -> ctx.getString(R.string.error_no_speech)
+        "EMPTY_SRT" -> ctx.getString(R.string.error_empty_srt)
         "SYSTEM_STOPPED" -> ctx.getString(R.string.error_system_stopped)
         "EXPORT" -> ctx.getString(R.string.error_export, detail)
         "FAILED" -> ctx.getString(R.string.error_failed, detail)

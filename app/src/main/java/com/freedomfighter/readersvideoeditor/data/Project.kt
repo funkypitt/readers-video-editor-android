@@ -75,9 +75,13 @@ data class Project(
 object Atomic {
     fun write(file: File, bytes: ByteArray) {
         file.parentFile?.mkdirs()
-        val tmp = File(file.parentFile, file.name + ".tmp")
-        FileOutputStream(tmp).use { out -> out.write(bytes); out.fd.sync() }
-        if (!tmp.renameTo(file)) { file.delete(); check(tmp.renameTo(file)) { "cannot write ${file.name}" } }
+        val tmp = File(file.parentFile, "${file.name}.${Thread.currentThread().id}.${System.nanoTime()}.tmp")
+        try {
+            FileOutputStream(tmp).use { out -> out.write(bytes); out.fd.sync() }
+            if (!tmp.renameTo(file)) { file.delete(); check(tmp.renameTo(file)) { "cannot write ${file.name}" } }
+        } finally {
+            if (tmp.exists()) tmp.delete()
+        }
     }
 
     fun write(file: File, text: String) = write(file, text.toByteArray(Charsets.UTF_8))

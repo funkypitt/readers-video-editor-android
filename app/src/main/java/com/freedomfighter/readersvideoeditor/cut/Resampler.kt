@@ -13,7 +13,7 @@ import kotlin.math.sin
  *
  * [push] hands over input and returns what output it allows; [finish] returns the rest.
  */
-class Resampler(private val inRate: Int, private val outRate: Int) {
+class Resampler(val inRate: Int, val outRate: Int) {
     private val taps = 16
     private val up: Int
     private val down: Int

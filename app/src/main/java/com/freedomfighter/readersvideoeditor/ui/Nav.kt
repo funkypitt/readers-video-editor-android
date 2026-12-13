@@ -22,6 +22,31 @@ class Nav {
     /** Back one screen; false on the first one (the system then leaves the app). */
     fun back(): Boolean { if (stack.size <= 1) return false; stack.removeAt(stack.size - 1); return true }
     fun home() { while (stack.size > 1) stack.removeAt(stack.size - 1) }
+
+    fun toStrings(): ArrayList<String> = ArrayList(stack.map { s ->
+        when (s) {
+            is Screen.Home -> "home"
+            is Screen.Settings -> "settings"
+            is Screen.Project -> "project:${s.id}"
+        }
+    })
+
+    fun restore(items: List<String>?) {
+        if (items.isNullOrEmpty()) return
+        val parsed = items.mapNotNull { raw ->
+            when {
+                raw == "home" -> Screen.Home
+                raw == "settings" -> Screen.Settings
+                raw.startsWith("project:") -> Screen.Project(raw.removePrefix("project:"))
+                else -> null
+            }
+        }
+        if (parsed.isNotEmpty()) {
+            stack.clear()
+            if (parsed.first() != Screen.Home) stack += Screen.Home
+            for (s in parsed) if (stack.lastOrNull() != s) stack += s
+        }
+    }
 }
 
 /** Something long the screen waits for (a copy), with its share done and a way to stop it. */

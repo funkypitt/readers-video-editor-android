@@ -32,25 +32,22 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.freedomfighter.readersvideoeditor.R
-import com.freedomfighter.readersvideoeditor.cut.C
 import com.freedomfighter.readersvideoeditor.data.Project
 import com.freedomfighter.readersvideoeditor.export.ExportOptions
 import com.freedomfighter.readersvideoeditor.work.Live
 import com.freedomfighter.readersvideoeditor.work.WorkService
 
-/** A fade length as the sheet says it: « none », « 0.5 s ». */
-@Composable
-private fun fadeText(f: Double): String =
-    if (f <= 0) stringResource(R.string.fade_none) else stringResource(R.string.seconds, java.text.NumberFormat.getInstance().format(f))
-
 /**
- * The sheet before producing: the sound's fade, the fade to black between passages, the square
- * picture, video or sound alone — each row changes in place, nothing hidden — then the button.
+ * The sheet before producing: video or sound alone, the choice between straight cuts and a fade to
+ * black between separate kept passages (removals always stay straight cuts), the square picture —
+ * each row changes in place, nothing hidden — then the button.
  */
 @Composable
 fun ProduceSheet(p: Project, ws: Workshop, onDismiss: () -> Unit, onProduce: (ExportOptions) -> Unit) {
     val colors = LocalColors.current
     var soundOnly by remember { mutableStateOf(!p.hasVideo) }
+    val showBetween = ws.mode == Mode.KEEP && ws.hasPassageJoins()
+    val videoOut = p.hasVideo && !soundOnly
     BackHandler(onBack = onDismiss)
     Box(Modifier.fillMaxSize().background(colors.bg.copy(alpha = 0.6f)).noRippleClickable(onClick = onDismiss)) {
         CompositionLocalProvider(LocalInTile provides true) {
@@ -64,15 +61,25 @@ fun ProduceSheet(p: Project, ws: Workshop, onDismiss: () -> Unit, onProduce: (Ex
             ) {
                 if (colors.tiles) Spacer(Modifier.height(10.dp)) else Rule(color = colors.fg)
                 Small(stringResource(R.string.produce_title), Modifier.padding(horizontal = rowPadH).padding(top = 14.dp, bottom = 2.dp), maxLines = 1)
-                TextRow(stringResource(R.string.fade_row, fadeText(ws.fade)), secondary = stringResource(R.string.fade_hint)) {
-                    ws.fade = C.FADES[(C.FADES.indexOf(ws.fade).takeIf { it >= 0 } ?: 1).let { (it + 1) % C.FADES.size }]
-                }
                 if (p.hasVideo) {
-                    TextRow(stringResource(R.string.output_row, stringResource(if (soundOnly) R.string.output_sound else R.string.output_video))) { soundOnly = !soundOnly }
-                    if (!soundOnly) {
-                        TextRow(stringResource(R.string.fade_black_row, stringResource(if (ws.imageFade) R.string.yes else R.string.no)),
-                            secondary = stringResource(R.string.fade_black_hint)) { ws.imageFade = !ws.imageFade }
-                        TextRow(stringResource(R.string.square_row, stringResource(if (ws.square) R.string.yes else R.string.no))) { ws.square = !ws.square }
+                    TextRow(stringResource(R.string.output_row, stringResource(if (soundOnly) R.string.output_sound else R.string.output_video))) {
+                        soundOnly = !soundOnly
+                    }
+                }
+                if (showBetween) {
+                    val choice = when {
+                        !ws.betweenFade -> stringResource(R.string.between_straight)
+                        videoOut -> stringResource(R.string.between_fade)
+                        else -> stringResource(R.string.between_fade_sound)
+                    }
+                    TextRow(
+                        stringResource(R.string.between_row, choice),
+                        secondary = stringResource(R.string.between_hint),
+                    ) { ws.betweenFade = !ws.betweenFade }
+                }
+                if (videoOut) {
+                    TextRow(stringResource(R.string.square_row, stringResource(if (ws.square) R.string.yes else R.string.no))) {
+                        ws.square = !ws.square
                     }
                 }
                 Spacer(Modifier.height(6.dp))
@@ -80,7 +87,7 @@ fun ProduceSheet(p: Project, ws: Workshop, onDismiss: () -> Unit, onProduce: (Ex
                     Seg(stringResource(R.string.action_cancel), false, Modifier.weight(1f), onClick = onDismiss)
                     Seg(stringResource(R.string.produce_go), true, Modifier.weight(1.4f)) {
                         onDismiss()
-                        onProduce(ExportOptions(ws.fade, ws.imageFade, ws.square, soundOnly || !p.hasVideo))
+                        onProduce(ExportOptions(betweenFade = showBetween && ws.betweenFade, square = ws.square, soundOnly = !videoOut))
                     }
                 }
                 Spacer(Modifier.height(8.dp))
@@ -91,7 +98,7 @@ fun ProduceSheet(p: Project, ws: Workshop, onDismiss: () -> Unit, onProduce: (Ex
 
 /**
  * In place of the toolbar while the edit is being produced, and once it is: the gauge and a
- * way to stop; then where it went, and watch, share, close.
+ * way to stop; then where it went, and watch, log, share, close.
  */
 @Composable
 fun ExportPanel(p: Project): Boolean {
@@ -109,7 +116,7 @@ fun ExportPanel(p: Project): Boolean {
                 T(if (waiting) stringResource(R.string.state_waiting) else WorkService.phaseLabel(ctx, Live.phase, Live.percent),
                     Modifier.padding(horizontal = rowPadH, vertical = 10.dp), size = LocalTypo.current.title, align = TextAlign.Start, maxLines = 2)
                 Small(stringResource(R.string.leave_note), Modifier.padding(horizontal = rowPadH).padding(bottom = 6.dp), maxLines = 3)
-                Seg(stringResource(R.string.stop), false, Modifier.fillMaxWidth()) { WorkService.cancel(ctx) }
+                Seg(stringResource(R.string.stop), false, Modifier.fillMaxWidth()) { WorkService.cancelProject(ctx, p.id) }
             }
             done != null -> {
                 T(stringResource(R.string.export_done), Modifier.padding(horizontal = rowPadH).padding(top = 10.dp), size = LocalTypo.current.title, align = TextAlign.Start)
@@ -123,7 +130,18 @@ fun ExportPanel(p: Project): Boolean {
                         send.clipData = ClipData.newRawUri(done.name, done.uri)
                         runCatching { ctx.startActivity(Intent.createChooser(send, ctx.getString(R.string.share_title))) }
                     }
-                    Seg(stringResource(R.string.close), false, Modifier.weight(1f)) { Live.exported = null }
+                    if (done.logUri != null) {
+                        Seg(stringResource(R.string.view_log), false, Modifier.weight(0.9f)) {
+                            runCatching {
+                                ctx.startActivity(
+                                    Intent(Intent.ACTION_VIEW)
+                                        .setDataAndType(done.logUri, "text/plain")
+                                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),
+                                )
+                            }
+                        }
+                    }
+                    Seg(stringResource(R.string.close), false, Modifier.weight(0.9f)) { Live.exported = null }
                 }
             }
             else -> {

@@ -61,13 +61,25 @@ class CutParityTest {
     private fun pairs(a: JSONArray) = (0 until a.length()).map { val p = a.getJSONArray(it); doubleArrayOf(p.getDouble(0), p.getDouble(1)) }
     private fun ranges(a: JSONArray) = (0 until a.length()).map { val p = a.getJSONArray(it); p.getInt(0)..p.getInt(1) }
 
+    @Test fun voiceThreshold() {
+        val cases = JSONArray(res("voice_threshold.json"))
+        for (c in 0 until cases.length()) {
+            val case = cases.getJSONObject(c)
+            val x = voice.copyOfRange(case.getInt("a"), case.getInt("b"))
+            val actual = Speech.voiceThreshold(x, rate)
+            if (case.isNull("out")) assertEquals("case $c", null, actual)
+            else near("case $c", case.getDouble("out"), actual!!)
+        }
+    }
+
     @Test fun speechMoments() {
         val cases = JSONArray(res("speech_moments.json"))
         for (c in 0 until cases.length()) {
             val case = cases.getJSONObject(c)
             val x = voice.copyOfRange(case.getInt("a"), case.getInt("b"))
+            val threshold = if (case.has("threshold") && !case.isNull("threshold")) case.getDouble("threshold") else null
             val expected = pairs(case.getJSONArray("out"))
-            val actual = Speech.moments(x, rate)
+            val actual = Speech.moments(x, rate, threshold)
             assertEquals("case $c: moments", expected.size, actual.size)
             for (i in expected.indices) {
                 near("case $c moment $i start", expected[i][0], actual[i][0])
@@ -162,6 +174,31 @@ class CutParityTest {
         }
     }
 
+    @Test fun cutPoint() {
+        val cases = JSONArray(res("cut_point.json"))
+        val sound = ArraySound(voice, rate)
+        for (c in 0 until cases.length()) {
+            val case = cases.getJSONObject(c)
+            val kept = if (case.isNull("kept")) null else {
+                val k = case.getJSONArray("kept"); k.getDouble(0) to k.getDouble(1)
+            }
+            near("case $c", case.getDouble("out"),
+                Cuts.cutPoint(sound, case.getDouble("lo"), case.getDouble("hi"), case.getDouble("aim"), kept))
+        }
+    }
+
+    @Test fun readSrt() {
+        val raw = "\uFEFF1\r\n00:00:01,200 --> 00:00:03,450\r\n<i>Bonjour</i> à tous !\r\n\r\n2\n00:05.50 --> 00:07.000 align:start\n{\\an8}Suite <5 km\n"
+        val cues = Tokens.readSrt(raw)
+        assertEquals(2, cues.size)
+        near("cue 0 start", 1.2, cues[0].start)
+        near("cue 0 end", 3.45, cues[0].end)
+        assertEquals("Bonjour à tous !", cues[0].text)
+        near("cue 1 start", 5.5, cues[1].start)
+        near("cue 1 end", 7.0, cues[1].end)
+        assertEquals("Suite <5 km", cues[1].text)
+    }
+
     @Test fun cleanRangesAndComplement() {
         val cases = JSONArray(res("clean_ranges.json"))
         for (c in 0 until cases.length()) {
@@ -180,10 +217,15 @@ class CutParityTest {
         val cases = all.getJSONArray("cases")
         for (c in 0 until cases.length()) {
             val case = cases.getJSONObject(c)
-            val what = "case $c (${case.getString("tokens")}, ${case.getJSONArray("ranges")}, fade ${case.getDouble("fade")}, inverse ${case.getBoolean("inverse")})"
+            val toks = tokens(sets.getJSONArray(case.getString("tokens")))
+            val pfade = case.optDouble("passage_fade", 0.0)
+            val struckRanges = if (case.has("struck")) ranges(case.getJSONArray("struck")) else emptyList()
+            val removed = if (struckRanges.isEmpty()) null else BooleanArray(toks.size) { idx -> struckRanges.any { idx in it } }
+            val what = "case $c (${case.getString("tokens")}, ${case.getJSONArray("ranges")}, fade ${case.getDouble("fade")}, pfade $pfade, inverse ${case.getBoolean("inverse")})"
             val actual = Cuts.compute(
-                sound, tokens(sets.getJSONArray(case.getString("tokens"))), ranges(case.getJSONArray("ranges")),
+                sound, toks, ranges(case.getJSONArray("ranges")),
                 case.getDouble("fade"), duration, case.getBoolean("inverse"), case.getBoolean("estimated"),
+                removed = removed, passageFade = pfade,
                 reach = C.DESKTOP_ESTIMATED_PLAY,   // the desktop's value: the phone's differs on purpose (docs/NOTES.md)
             )
             val out = case.getJSONArray("out")
@@ -196,6 +238,7 @@ class CutParityTest {
                 near("$what #$i fo", e.getDouble("fo"), actual[i].fo)
                 assertEquals("$what #$i vi", e.getBoolean("vi"), actual[i].vi)
                 assertEquals("$what #$i vo", e.getBoolean("vo"), actual[i].vo)
+                if (e.has("passage")) assertEquals("$what #$i passage", e.getBoolean("passage"), actual[i].passage)
                 val r = e.getJSONArray("range")
                 assertEquals("$what #$i range", r.getInt(0)..r.getInt(1), actual[i].range)
             }

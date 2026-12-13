@@ -42,6 +42,9 @@ fun SetupScreen(activity: MainActivity, p: Project) {
     var menu by remember { mutableStateOf("") }        // "", "language", "quality", "delete"
     var readable by remember(p.sourceUri) { mutableStateOf(true) }
     LaunchedEffect(p.sourceUri) { readable = withContext(Dispatchers.IO) { activity.app.projects.sourceReadable(p) } }
+    val normalNote = qualityNote("normal")
+    val highNote = qualityNote("high")
+    val allowHigh = remember(ctx) { highAllowed(ctx) }
 
     Page {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBars)) {
@@ -62,11 +65,20 @@ fun SetupScreen(activity: MainActivity, p: Project) {
                     onClick = if (choosing) ({ menu = "language" }) else null)
                 TextRow(
                     stringResource(R.string.quality, qualityName(ctx, p.model)),
-                    secondary = if (choosing) qualityNote(p.model) else null,
+                    secondary = if (choosing) (if (p.model == "high") highNote else normalNote) else null,
                     onClick = if (choosing) ({ menu = "quality" }) else null,
                 )
                 VSpace(12.dp)
                 WorkRows(activity, p, readable)
+                if (!Live.busy(p.id) && readable) {
+                    VSpace(8.dp)
+                    TextRow(
+                        stringResource(R.string.open_subtitles),
+                        secondary = stringResource(R.string.open_subtitles_hint),
+                        size = LocalTypo.current.title,
+                        onClick = { activity.pickSubtitles(p.id) },
+                    )
+                }
                 VSpace(28.dp)
                 TextRow(stringResource(R.string.delete_project), size = LocalTypo.current.title, onClick = { menu = "delete" })
             }
@@ -84,8 +96,8 @@ fun SetupScreen(activity: MainActivity, p: Project) {
             "quality" -> TextMenu(
                 stringResource(R.string.quality_title),
                 buildList {
-                    add(MenuItem(qualityName(ctx, "normal"), modelNote(ctx, "normal")) { choose(activity, p, "normal") })
-                    if (highAllowed(ctx)) add(MenuItem(qualityName(ctx, "high"), modelNote(ctx, "high") + " · " + ctx.getString(R.string.quality_high_slow)) { choose(activity, p, "high") })
+                    add(MenuItem(qualityName(ctx, "normal"), normalNote) { choose(activity, p, "normal") })
+                    if (allowHigh) add(MenuItem(qualityName(ctx, "high"), "$highNote · ${ctx.getString(R.string.quality_high_slow)}") { choose(activity, p, "high") })
                     else add(MenuItem(qualityName(ctx, "high"), ctx.getString(R.string.quality_high_memory)) { })
                 },
                 onDismiss = { menu = "" },

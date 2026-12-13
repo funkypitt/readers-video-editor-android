@@ -31,7 +31,7 @@ import java.io.FileOutputStream
 /** Work refused before it starts, or stopped, for a reason the screen says in words. */
 class Refused(val reason: Reason, val bytes: Long = 0, val detail: String = "") : Exception(reason.name) {
     /** LANGUAGE: the recording sounds plainly like [detail], not the language chosen; the person decides. */
-    enum class Reason { NO_MODEL, NO_NETWORK, NO_MEMORY, NO_SPACE, SOURCE_GONE, NO_SPEECH, LANGUAGE }
+    enum class Reason { NO_MODEL, NO_NETWORK, NO_MEMORY, NO_SPACE, SOURCE_GONE, NO_SPEECH, EMPTY_SRT, LANGUAGE }
 }
 
 /**
@@ -73,6 +73,40 @@ class Prepare(
         return true
     }
 
+    /**
+     * Places the words of an imported subtitle file (.srt / .vtt) onto the recording's sound
+     * without running Whisper: extracts `audio16k.pcm` if not yet extracted, aligns the cues' words
+     * to the voice moments and room floor, and marks the project ready.
+     */
+    fun importSrt(srtText: String): Boolean {
+        val cues = Tokens.readSrt(srtText)
+        if (cues.isEmpty()) throw Refused(Refused.Reason.EMPTY_SRT)
+        val p = project
+        if (!pcm.isFile) {
+            if (Memory.freeBytes(ctx) < Memory.soundBytes(p.durationMs)) throw Refused(Refused.Reason.NO_SPACE, Memory.soundBytes(p.durationMs))
+            projects.update(id) { it.copy(stage = Stage.EXTRACTING, error = "") }
+            if (!extract(p)) return false
+            projects.update(id) { it.copy(stage = Stage.EXTRACTED) }
+        }
+        if (cancelled()) return false
+        onProgress(Live.LAYOUT, 100)
+        val duration = (pcm.length() / 2) / 16_000.0
+        val tokens = PcmFileSound(pcm).use { Tokens.fromCues(cues, it, duration) }
+        if (tokens.none { it.text != null }) throw Refused(Refused.Reason.EMPTY_SRT)
+        val paragraphs = com.freedomfighter.readersvideoeditor.cut.Ads.paragraphSpans(tokens).map { span ->
+            val t = span.first
+            if (t > 0 && tokens[t - 1].text == null) t - 1 else t
+        }.let { (listOf(0) + it).distinct().sorted() }
+        val tj = JSONArray()
+        for (t in tokens) tj.put(JSONArray().put(t.text ?: JSONObject.NULL).put(t.start).put(t.end).put(t.sentence))
+        Atomic.write(
+            projects.file(id, TOKENS),
+            JSONObject().put("tokens", tj).put("paragraphs", JSONArray(paragraphs)).put("estimated", true).toString(),
+        )
+        projects.update(id) { it.copy(stage = Stage.READY, error = "") }
+        return true
+    }
+
     /** The sound, mono 16 kHz, 16-bit, into `audio16k.pcm`: written whole or not at all. */
     private fun extract(p: Project): Boolean {
         val tmp = File(pcm.parentFile, pcm.name + ".tmp")
@@ -91,11 +125,15 @@ class Prepare(
                     }
                     out.write(bytes, 0, need)
                 }
-                // One resampler for the whole stream: its filter runs on across the pieces.
+                // One resampler per rate: its filter runs on across pieces and flushes cleanly if rate shifts.
                 var resampler: Resampler? = null
-                Decoder.chunks(ctx, Uri.parse(p.sourceUri), 30) { samples, rate, startMs ->
+                Decoder.chunks(ctx, Uri.parse(p.sourceUri), 30, padTimeline = true) { samples, rate, startMs ->
                     if (cancelled()) { stopped = true; return@chunks false }
-                    val rs = resampler ?: Resampler(rate, 16_000).also { resampler = it }
+                    var rs = resampler
+                    if (rs == null || rs.inRate != rate) {
+                        rs?.let { write(it.finish()) }
+                        rs = Resampler(rate, 16_000).also { resampler = it }
+                    }
                     write(rs.push(samples))
                     if (p.durationMs > 0) onProgress(Live.EXTRACT, ((startMs * 100) / p.durationMs).toInt().coerceIn(0, 99))
                     true
@@ -147,7 +185,7 @@ class Prepare(
                     if (todo.first() == 0 && p.heardLanguage.isBlank() && !(p.language.isNotBlank() && p.languageSure)) {
                         onProgress(Live.LANGUAGE, 0)
                         val began = System.currentTimeMillis()
-                        val heard = Language.detect(session, bounds.last(), { at, n -> sound.readFloats(at, n) }) { pc ->
+                        val heard = Language.detect(session, bounds.last(), { at, n -> sound.readFloats(at, n) }, cancelled) { pc ->
                             onProgress(Live.LANGUAGE, pc)
                         }
                         android.util.Log.i("Prepare", "language heard: ${heard?.language} " +
@@ -169,7 +207,7 @@ class Prepare(
                         val previous = if (k > 0) readPiece(k - 1)?.first.orEmpty() else emptyList()
                         val prompt = if (previous.isEmpty()) Prompts.style(language)
                                      else Prompts.forPiece(language, previous.takeLast(12).joinToString(" ") { it.text })
-                        val segs = session.run(samples, language, prompt) { pc ->
+                        val segs = session.run(samples, language, prompt, cancelled) { pc ->
                             onProgress(Live.TRANSCRIBE, ((a + (b - a) * pc / 100.0) * 100 / total).toInt().coerceIn(0, 99))
                         } ?: return false
                         if (cancelled()) return false

@@ -23,12 +23,15 @@ class FadeAudioProcessor(private val fadeIn: Double, private val fadeOut: Double
     private var frame = 0L
 
     override fun onConfigure(format: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
-        if (format.encoding != M3.ENCODING_PCM_16BIT && format.encoding != M3.ENCODING_PCM_FLOAT)
-            throw AudioProcessor.UnhandledAudioFormatException(format)
-        return format
+        when (format.encoding) {
+            M3.ENCODING_PCM_16BIT, M3.ENCODING_PCM_FLOAT, M3.ENCODING_PCM_24BIT,
+            M3.ENCODING_PCM_32BIT, M3.ENCODING_PCM_8BIT -> return format
+            else -> throw AudioProcessor.UnhandledAudioFormatException(format)
+        }
     }
 
     override fun onFlush() { frame = 0 }
+    override fun onReset() { frame = 0 }
 
     private fun gain(frame: Long, rate: Int): Float {
         val t = frame.toDouble() / rate
@@ -39,20 +42,55 @@ class FadeAudioProcessor(private val fadeIn: Double, private val fadeOut: Double
 
     override fun queueInput(input: ByteBuffer) {
         val fmt = inputAudioFormat
-        val channels = fmt.channelCount
-        val rate = fmt.sampleRate
+        val channels = fmt.channelCount.coerceAtLeast(1)
+        val rate = fmt.sampleRate.coerceAtLeast(1)
         val size = input.remaining()
         val out = replaceOutputBuffer(size)
         input.order(ByteOrder.nativeOrder()); out.order(ByteOrder.nativeOrder())
-        if (fmt.encoding == M3.ENCODING_PCM_FLOAT) {
-            while (input.remaining() >= 4 * channels) {
-                val g = gain(frame++, rate)
-                repeat(channels) { out.putFloat(input.float * g) }
+        when (fmt.encoding) {
+            M3.ENCODING_PCM_FLOAT -> {
+                while (input.remaining() >= 4 * channels) {
+                    val g = gain(frame++, rate)
+                    repeat(channels) { out.putFloat(input.float * g) }
+                }
             }
-        } else {
-            while (input.remaining() >= 2 * channels) {
-                val g = gain(frame++, rate)
-                repeat(channels) { out.putShort((input.short * g).toInt().coerceIn(-32768, 32767).toShort()) }
+            M3.ENCODING_PCM_32BIT -> {
+                while (input.remaining() >= 4 * channels) {
+                    val g = gain(frame++, rate).toDouble()
+                    repeat(channels) {
+                        val v = (input.int * g).toLong().coerceIn(Int.MIN_VALUE.toLong(), Int.MAX_VALUE.toLong()).toInt()
+                        out.putInt(v)
+                    }
+                }
+            }
+            M3.ENCODING_PCM_24BIT -> {
+                while (input.remaining() >= 3 * channels) {
+                    val g = gain(frame++, rate)
+                    repeat(channels) {
+                        val b0 = input.get().toInt() and 0xFF
+                        val b1 = input.get().toInt() and 0xFF
+                        val b2 = input.get().toInt()
+                        val s = (b2 shl 16) or (b1 shl 8) or b0
+                        val v = (s * g).toInt().coerceIn(-8_388_608, 8_388_607)
+                        out.put(v.toByte()); out.put((v shr 8).toByte()); out.put((v shr 16).toByte())
+                    }
+                }
+            }
+            M3.ENCODING_PCM_8BIT -> {
+                while (input.remaining() >= channels) {
+                    val g = gain(frame++, rate)
+                    repeat(channels) {
+                        val centered = (input.get().toInt() and 0xFF) - 128
+                        val v = ((centered * g).toInt() + 128).coerceIn(0, 255)
+                        out.put(v.toByte())
+                    }
+                }
+            }
+            else -> {
+                while (input.remaining() >= 2 * channels) {
+                    val g = gain(frame++, rate)
+                    repeat(channels) { out.putShort((input.short * g).toInt().coerceIn(-32768, 32767).toShort()) }
+                }
             }
         }
         input.position(input.limit())
@@ -70,11 +108,15 @@ class FadeToBlack(private val fromBlack: Boolean, private val toBlack: Boolean, 
     @Volatile private var first = Long.MIN_VALUE
 
     override fun getMatrix(presentationTimeUs: Long, useHdr: Boolean): FloatArray {
-        if (first == Long.MIN_VALUE) { first = presentationTimeUs; Log.d("ReadersVideoEditor", "export: $label first frame at $presentationTimeUs µs") }
+        if (first == Long.MIN_VALUE || presentationTimeUs < first) {
+            first = presentationTimeUs
+            Log.d("ReadersVideoEditor", "export: $label first frame at $presentationTimeUs µs")
+        }
         val t = (presentationTimeUs - first) / 1e6
         var k = 1.0
         if (fade > 0 && fromBlack) k = minOf(k, hsin(t / fade))
-        if (fade > 0 && toBlack) k = minOf(k, hsin((length - t) / fade))
+        // Subtract ~1 frame (34 ms) at the end so the final encoded frame reaches full black (0.0).
+        if (fade > 0 && toBlack) k = minOf(k, hsin(maxOf(0.0, length - 0.034 - t) / fade))
         val s = k.toFloat()
         return floatArrayOf(
             s, 0f, 0f, 0f,
