@@ -1761,6 +1761,46 @@ T = {
         "pt": 'fade para preto entre passagens mantidas (%1$s), corte seco no retirado',
         "ru": 'затемнение между фрагментами (%1$s), прямая склейка на вырезах',
     },
+    "import_local_model": {
+        "en": 'import local model file (.bin)…',
+        "fr": 'importer un fichier modèle local (.bin)…',
+        "de": 'lokale Modelldatei importieren (.bin)…',
+        "es": 'importar un archivo de modelo local (.bin)…',
+        "pt": 'importar um ficheiro de modelo local (.bin)…',
+        "ru": 'импортировать локальный файл модели (.bin)…',
+    },
+    "importing_local_model": {
+        "en": 'importing model file…',
+        "fr": 'import du modèle en cours…',
+        "de": 'Modelldatei wird importiert…',
+        "es": 'importando archivo de modelo…',
+        "pt": 'a importar ficheiro de modelo…',
+        "ru": 'импорт файла модели…',
+    },
+    "import_local_model_hint": {
+        "en": 'installs Whisper offline from an archived copy',
+        "fr": 'installe Whisper hors réseau depuis une copie archivée',
+        "de": 'installiert Whisper offline aus einer lokalen Kopie',
+        "es": 'instala Whisper sin red desde una copia archivada',
+        "pt": 'instala Whisper offline a partir de uma cópia guardada',
+        "ru": 'устанавливает Whisper офлайн из сохранённой копии',
+    },
+    "local_model_imported": {
+        "en": 'model imported: %1$s',
+        "fr": 'modèle importé : %1$s',
+        "de": 'Modell importiert: %1$s',
+        "es": 'modelo importado: %1$s',
+        "pt": 'modelo importado: %1$s',
+        "ru": 'модель импортирована: %1$s',
+    },
+    "local_model_unrecognised": {
+        "en": 'unrecognised model file (expected a complete Whisper .bin)',
+        "fr": 'fichier non reconnu (attendu : modèle Whisper .bin complet)',
+        "de": 'Modelldatei nicht erkannt (vollständige Whisper-.bin erwartet)',
+        "es": 'archivo no reconocido (se esperaba un modelo Whisper .bin completo)',
+        "pt": 'ficheiro não reconhecido (esperado modelo Whisper .bin completo)',
+        "ru": 'файл не распознан (ожидается полная модель Whisper .bin)',
+    },
 }
 
 # Texts that change with a number: Android's quantities for each language.

@@ -220,6 +220,11 @@
     <string name="model_busy">en uso ahora mismo</string>
     <string name="fetched_ready">Vídeo descargado: %1$s</string>
     <string name="log_fade_between">fundido a negro entre pasajes guardados (%1$s), corte seco en lo quitado</string>
+    <string name="import_local_model">importar un archivo de modelo local (.bin)…</string>
+    <string name="importing_local_model">importando archivo de modelo…</string>
+    <string name="import_local_model_hint">instala Whisper sin red desde una copia archivada</string>
+    <string name="local_model_imported">modelo importado: %1$s</string>
+    <string name="local_model_unrecognised">archivo no reconocido (se esperaba un modelo Whisper .bin completo)</string>
     <plurals name="ads_found">
         <item quantity="one">%1$d pasaje parece publicidad</item>
         <item quantity="many">%1$d pasajes parecen publicidad</item>

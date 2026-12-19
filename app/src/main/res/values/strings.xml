@@ -221,6 +221,11 @@
     <string name="model_busy">in use right now</string>
     <string name="fetched_ready">Video fetched: %1$s</string>
     <string name="log_fade_between">fade to black between kept passages (%1$s), straight cut on removals</string>
+    <string name="import_local_model">import local model file (.bin)…</string>
+    <string name="importing_local_model">importing model file…</string>
+    <string name="import_local_model_hint">installs Whisper offline from an archived copy</string>
+    <string name="local_model_imported">model imported: %1$s</string>
+    <string name="local_model_unrecognised">unrecognised model file (expected a complete Whisper .bin)</string>
     <plurals name="ads_found">
         <item quantity="one">%1$d passage looks like an ad</item>
         <item quantity="other">%1$d passages look like ads</item>

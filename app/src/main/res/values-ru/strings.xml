@@ -220,6 +220,11 @@
     <string name="model_busy">сейчас используется</string>
     <string name="fetched_ready">Видео загружено: %1$s</string>
     <string name="log_fade_between">затемнение между фрагментами (%1$s), прямая склейка на вырезах</string>
+    <string name="import_local_model">импортировать локальный файл модели (.bin)…</string>
+    <string name="importing_local_model">импорт файла модели…</string>
+    <string name="import_local_model_hint">устанавливает Whisper офлайн из сохранённой копии</string>
+    <string name="local_model_imported">модель импортирована: %1$s</string>
+    <string name="local_model_unrecognised">файл не распознан (ожидается полная модель Whisper .bin)</string>
     <plurals name="ads_found">
         <item quantity="one">%1$d фрагмент похож на рекламу</item>
         <item quantity="few">%1$d фрагмента похожи на рекламу</item>

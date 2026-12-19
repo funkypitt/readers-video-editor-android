@@ -12,8 +12,8 @@ android {
         applicationId = "com.freedomfighter.readersvideoeditor"
         minSdk = 29
         targetSdk = 36
-        versionCode = 7
-        versionName = "0.2.1"
+        versionCode = 8
+        versionName = "0.2.2"
     }
 
     flavorDimensions += "audience"

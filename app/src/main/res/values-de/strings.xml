@@ -220,6 +220,11 @@
     <string name="model_busy">gerade in Gebrauch</string>
     <string name="fetched_ready">Video geladen: %1$s</string>
     <string name="log_fade_between">Abblende zwischen behaltenen Stellen (%1$s), harter Schnitt bei Entferntem</string>
+    <string name="import_local_model">lokale Modelldatei importieren (.bin)…</string>
+    <string name="importing_local_model">Modelldatei wird importiert…</string>
+    <string name="import_local_model_hint">installiert Whisper offline aus einer lokalen Kopie</string>
+    <string name="local_model_imported">Modell importiert: %1$s</string>
+    <string name="local_model_unrecognised">Modelldatei nicht erkannt (vollständige Whisper-.bin erwartet)</string>
     <plurals name="ads_found">
         <item quantity="one">%1$d Stelle sieht nach Werbung aus</item>
         <item quantity="other">%1$d Stellen sehen nach Werbung aus</item>
